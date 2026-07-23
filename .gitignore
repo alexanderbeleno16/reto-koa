@@ -1,0 +1,24 @@
+# Local environment and agent caches
+.env
+.atl/
+.agents/
+
+# JavaScript
+node_modules/
+dist/
+.angular/
+coverage/
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.py[cod]
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

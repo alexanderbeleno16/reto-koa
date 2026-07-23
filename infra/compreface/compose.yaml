@@ -1,0 +1,100 @@
+volumes:
+  postgres-data:
+
+networks:
+  compreface-internal:
+    internal: true
+
+services:
+  compreface-postgres-db:
+    image: exadel/compreface-postgres-db:1.2.0@sha256:fe898d327bc3dd738513ef7cafcbe97da51ac10d2542493141ac7878d3bc9f3a
+    restart: "on-failure:3"
+    environment:
+      POSTGRES_USER: "${COMPREFACE_POSTGRES_USER:-compreface}"
+      POSTGRES_PASSWORD: "${COMPREFACE_POSTGRES_PASSWORD:?Set a non-default COMPREFACE_POSTGRES_PASSWORD in .env}"
+      POSTGRES_DB: "${COMPREFACE_POSTGRES_DB:-frs}"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - compreface-internal
+
+  compreface-api:
+    image: exadel/compreface-api:1.2.0@sha256:4e131ba2c51a2e711f0bdad0720f9ab47c827f383c5c956b1be4dfd994edc1cc
+    restart: "on-failure:3"
+    entrypoint: ["sh", "-c", "exec java $$API_JAVA_OPTS -jar /home/app.jar"]
+    depends_on:
+      - compreface-postgres-db
+    environment:
+      POSTGRES_USER: "${COMPREFACE_POSTGRES_USER:-compreface}"
+      POSTGRES_PASSWORD: "${COMPREFACE_POSTGRES_PASSWORD:?Set a non-default COMPREFACE_POSTGRES_PASSWORD in .env}"
+      POSTGRES_URL: "jdbc:postgresql://compreface-postgres-db:5432/${COMPREFACE_POSTGRES_DB:-frs}"
+      SPRING_PROFILES_ACTIVE: dev
+      API_JAVA_OPTS: -Xmx4g
+      SAVE_IMAGES_TO_DB: "false"
+      MAX_FILE_SIZE: 5MB
+      MAX_REQUEST_SIZE: 10MB
+      CONNECTION_TIMEOUT: "10000"
+      READ_TIMEOUT: "60000"
+    networks:
+      - compreface-internal
+
+  compreface-admin:
+    image: exadel/compreface-admin:1.2.0@sha256:1d199d4d1ab703e8c8bec5825ac6150c49de70568cd2b27658dd234c444fa7ed
+    restart: "on-failure:3"
+    entrypoint: ["sh", "-c", "exec java $$ADMIN_JAVA_OPTS -jar /home/app.jar"]
+    depends_on:
+      - compreface-postgres-db
+      - compreface-api
+    environment:
+      POSTGRES_USER: "${COMPREFACE_POSTGRES_USER:-compreface}"
+      POSTGRES_PASSWORD: "${COMPREFACE_POSTGRES_PASSWORD:?Set a non-default COMPREFACE_POSTGRES_PASSWORD in .env}"
+      POSTGRES_URL: "jdbc:postgresql://compreface-postgres-db:5432/${COMPREFACE_POSTGRES_DB:-frs}"
+      SPRING_PROFILES_ACTIVE: dev
+      ENABLE_EMAIL_SERVER: "false"
+      EMAIL_HOST: smtp.gmail.com
+      EMAIL_USERNAME: ""
+      EMAIL_FROM: ""
+      EMAIL_PASSWORD: ""
+      ADMIN_JAVA_OPTS: -Xmx1g
+      MAX_FILE_SIZE: 5MB
+      MAX_REQUEST_SIZE: 10MB
+    networks:
+      - compreface-internal
+
+  compreface-fe:
+    image: exadel/compreface-fe:1.2.0@sha256:3c92742ba75295b474b83ab27f8418aa94041e6e48d6006fe6ca7e6f06536508
+    restart: "on-failure:3"
+    profiles:
+      - setup
+    ports:
+      - "127.0.0.1:${COMPREFACE_SETUP_PORT:-18000}:80"
+    depends_on:
+      compreface-api:
+        condition: service_started
+      compreface-admin:
+        condition: service_started
+      compreface-core:
+        condition: service_healthy
+    environment:
+      CLIENT_MAX_BODY_SIZE: 10M
+      PROXY_READ_TIMEOUT: 60000ms
+      PROXY_CONNECT_TIMEOUT: 10000ms
+    networks:
+      - compreface-internal
+
+  compreface-core:
+    image: exadel/compreface-core:1.2.0@sha256:c9c70f0f270b1767bdf59d8e549f00f7d8f06e29315ac2ff624e276dcf37385b
+    restart: "on-failure:3"
+    environment:
+      ML_PORT: "3000"
+      IMG_LENGTH_LIMIT: "640"
+      UWSGI_PROCESSES: "2"
+      UWSGI_THREADS: "1"
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail http://localhost:3000/healthcheck || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 75s
+    networks:
+      - compreface-internal

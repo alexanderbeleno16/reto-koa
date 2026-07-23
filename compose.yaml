@@ -1,0 +1,28 @@
+name: reto-koa
+
+include:
+  - path: ./infra/compreface/compose.yaml
+
+services:
+  api:
+    build:
+      context: ./apps/api
+    restart: "on-failure:3"
+    networks:
+      - app
+      - compreface-internal
+
+  web:
+    build:
+      context: ./apps/web
+    restart: "on-failure:3"
+    ports:
+      - "${APP_PORT:-8080}:80"
+    networks:
+      - app
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  app:
