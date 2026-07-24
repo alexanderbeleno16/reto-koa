@@ -14,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { MediaPipeFaceDetectorAdapter } from '../../camera/detection/mediapipe-face-detector.adapter';
+import { CaptureExperienceController } from '../../camera/capture/capture-experience-controller';
 import { CaptureInteractionController } from '../../camera/capture/capture-interaction-controller';
 import { CapturedImageController } from '../../camera/capture/captured-image-controller';
 import {
@@ -119,7 +120,6 @@ export class DocumentCaptureComponent implements OnDestroy {
       camera: this.cameraRecoveryAction(),
     });
   });
-  private readonly rejectionModal = new ModalInteractionController(this.document, this.host);
   private readonly session = new LiveCaptureSessionController({
     detector: this.detector,
     playbackTimeoutMs: this.playbackTimeoutMs,
@@ -189,25 +189,21 @@ export class DocumentCaptureComponent implements OnDestroy {
     },
     acceptBlob: (blob) => this.continue.emit(blob),
   });
+  private readonly experience = new CaptureExperienceController({
+    session: this.session,
+    capturedImage: this.capturedImage,
+    modal: new ModalInteractionController(this.document, this.host),
+  });
 
   private readonly bindStream = effect((onCleanup) => {
-    const stream = this.stream();
-    const video = this.video()?.nativeElement;
-    this.session.syncStream(stream, video);
-    if (stream !== null && video !== undefined) {
-      onCleanup(() => this.session.cleanupStreamBinding(stream, video));
-    }
+    this.experience.syncStream(this.stream(), this.video()?.nativeElement, onCleanup);
   });
 
   private readonly lockScrollForRejection = effect((onCleanup) => {
-    if (!this.rejectionVisible() && this.technicalFailure() === null) {
-      return;
-    }
-
-    this.rejectionModal.activate();
-    onCleanup(() => {
-      this.rejectionModal.restore();
-    });
+    this.experience.syncBlockingModal(
+      this.rejectionVisible() || this.technicalFailure() !== null,
+      onCleanup,
+    );
   });
 
   handleVideoReady(): Promise<void> {
@@ -253,15 +249,7 @@ export class DocumentCaptureComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.rejectionModal.restore();
-    this.session.destroy();
-    this.capturedImage.clear();
-    this.faceBoxes.set([]);
-    const video = this.video()?.nativeElement;
-    if (video !== undefined) {
-      video.pause();
-      video.srcObject = null;
-    }
+    this.experience.destroy(this.video()?.nativeElement, () => this.faceBoxes.set([]));
   }
 
   private prepareGuidance(): void {
