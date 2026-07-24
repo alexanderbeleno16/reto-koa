@@ -1,17 +1,8 @@
+import { deferred } from '../testing/capture-test-helpers';
 import {
   CameraStreamController,
   CameraStreamControllerCallbacks,
 } from './camera-stream-controller';
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, resolve, reject };
-}
 
 function createStream(trackCount = 1) {
   const listeners = new Map<MediaStreamTrack, EventListener | null>();

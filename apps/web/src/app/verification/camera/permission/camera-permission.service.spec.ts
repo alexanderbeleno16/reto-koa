@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { deferred } from '../testing/capture-test-helpers';
 import {
   CAMERA_NAVIGATOR,
   CAMERA_PERMISSION_QUERY_TIMEOUT_MS,
@@ -71,17 +72,6 @@ function createStream() {
       endedListener?.(new Event('ended'));
     },
   };
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-
-  return { promise, resolve, reject };
 }
 
 function createNavigator(options?: {

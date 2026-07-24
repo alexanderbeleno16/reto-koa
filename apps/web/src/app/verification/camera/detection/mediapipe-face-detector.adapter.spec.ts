@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { FaceDetector, FilesetResolver } from '@mediapipe/tasks-vision';
+import { deferred } from '../testing/capture-test-helpers';
 import { MediaPipeFaceDetectorAdapter } from './mediapipe-face-detector.adapter';
 
 vi.mock('@mediapipe/tasks-vision', () => ({
@@ -110,14 +111,4 @@ function createDetector(label: string) {
     }),
     close: vi.fn(),
   };
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, resolve, reject };
 }
