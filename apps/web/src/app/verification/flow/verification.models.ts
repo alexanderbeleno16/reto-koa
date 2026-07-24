@@ -1,18 +1,8 @@
+import type { DocumentType } from '../document/document.models';
+
 export type VerificationStepId = 'selfie' | 'document-type' | 'document-photo' | 'result';
 
 export type VerificationStepStatus = 'completed' | 'active' | 'pending';
-
-export enum DocumentType {
-  Cedula = 'cedula',
-  Carne = 'carne',
-  LicenciaConduccion = 'licencia-conduccion',
-}
-
-export const DOCUMENT_TYPE_LABELS: Readonly<Record<DocumentType, string>> = {
-  [DocumentType.Cedula]: 'Cédula de ciudadanía',
-  [DocumentType.Carne]: 'Carné de identificación',
-  [DocumentType.LicenciaConduccion]: 'Licencia de conducción',
-};
 
 export interface VerificationStep {
   readonly id: VerificationStepId;

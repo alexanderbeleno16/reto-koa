@@ -33,7 +33,7 @@ import {
   EMPTY_DOCUMENT_GUIDANCE,
   NormalizedFaceBox,
 } from '../document-guidance';
-import { DOCUMENT_TYPE_LABELS, DocumentType } from '../../flow/verification.models';
+import { DOCUMENT_TYPE_LABELS, DocumentType } from '../document.models';
 import { DocumentFrameAnalyzer } from '../document-frame-analyzer';
 import {
   DOCUMENT_CAMERA_NOT_READY_MESSAGE,

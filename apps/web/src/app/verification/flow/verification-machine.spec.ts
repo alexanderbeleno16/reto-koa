@@ -1,5 +1,5 @@
+import { DocumentType } from '../document/document.models';
 import {
-  DocumentType,
   createVerificationSteps,
   initialVerificationState,
   verificationReducer,

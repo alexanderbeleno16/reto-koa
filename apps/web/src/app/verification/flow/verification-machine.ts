@@ -1,12 +1,9 @@
 import {
-  DocumentType,
   VerificationAction,
   VerificationState,
   VerificationStep,
   VerificationStepId,
 } from './verification.models';
-
-export { DocumentType } from './verification.models';
 
 const orderedSteps: readonly Omit<VerificationStep, 'status'>[] = [
   { id: 'selfie', label: 'Selfie' },

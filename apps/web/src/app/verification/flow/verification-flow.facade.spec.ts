@@ -1,4 +1,4 @@
-import { DocumentType } from './verification.models';
+import { DocumentType } from '../document/document.models';
 import { VerificationFlowFacade } from './verification-flow.facade';
 
 describe('VerificationFlowFacade', () => {

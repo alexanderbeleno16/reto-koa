@@ -13,9 +13,9 @@ import { CameraPermissionService } from '../camera/permission/camera-permission.
 import { CameraPermissionDialogComponent } from '../camera/permission/camera-permission-dialog/camera-permission-dialog.component';
 import { DocumentCaptureComponent } from '../document/document-capture/document-capture.component';
 import { DocumentTypeSelectionComponent } from '../document/document-type-selection/document-type-selection.component';
+import { DocumentType } from '../document/document.models';
 import { SelfieCaptureComponent } from '../selfie/selfie-capture/selfie-capture.component';
 import { VerificationFlowFacade } from '../flow/verification-flow.facade';
-import { DocumentType } from '../flow/verification.models';
 import { VerificationStepperComponent } from './verification-stepper/verification-stepper.component';
 
 @Component({

@@ -4,7 +4,7 @@ import {
   CAPTURE_ENCODING_TIMEOUT_MS,
   CAPTURE_PLAYBACK_TIMEOUT_MS,
 } from '../../camera/capture/capture-lifecycle';
-import { DocumentType } from '../../flow/verification.models';
+import { DocumentType } from '../document.models';
 import {
   DOCUMENT_GUIDANCE_INITIALIZATION_TIMEOUT_MS,
   DocumentCaptureComponent,

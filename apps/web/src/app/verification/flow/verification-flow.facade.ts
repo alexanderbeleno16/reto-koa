@@ -4,12 +4,8 @@ import {
   initialVerificationState,
   verificationReducer,
 } from './verification-machine';
-import {
-  DOCUMENT_TYPE_LABELS,
-  DocumentType,
-  VerificationAction,
-  VerificationState,
-} from './verification.models';
+import { DOCUMENT_TYPE_LABELS, DocumentType } from '../document/document.models';
+import { VerificationAction, VerificationState } from './verification.models';
 
 @Injectable()
 export class VerificationFlowFacade {

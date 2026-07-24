@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { DocumentType } from '../../flow/verification.models';
+import { DocumentType } from '../document.models';
 import { DocumentTypeSelectionComponent } from './document-type-selection.component';
 
 describe('DocumentTypeSelectionComponent', () => {
