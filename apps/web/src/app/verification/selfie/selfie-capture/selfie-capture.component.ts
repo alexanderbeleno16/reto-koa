@@ -14,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { MediaPipeFaceDetectorAdapter } from '../../camera/detection/mediapipe-face-detector.adapter';
+import { CaptureInteractionController } from '../../camera/capture/capture-interaction-controller';
 import { CapturedImageController } from '../../camera/capture/captured-image-controller';
 import {
   CAPTURE_ENCODING_TIMEOUT_MS,
@@ -153,6 +154,33 @@ export class SelfieCaptureComponent implements OnDestroy {
       this.handlePlaybackFailure(selfiePlaybackFailureFeedback(error)),
     onPreviewReady: () => this.pendingFocus.set('retake'),
   });
+  private readonly interaction = new CaptureInteractionController({
+    session: this.session,
+    capturedImage: this.capturedImage,
+    state: {
+      captureReady: this.captureReady,
+      capturing: this.capturing,
+      previewUrl: this.previewUrl,
+      capturedBlob: this.capturedBlob,
+      rejectionVisible: this.rejectionVisible,
+      technicalFailure: this.technicalFailure,
+      playbackFailure: this.playbackFailure,
+    },
+    getStream: () => this.stream(),
+    getVideo: () => this.video()?.nativeElement,
+    canRetake: () => this.detectorStatus() === 'ready',
+    isGuidanceAccepted: () => allGuidancePassed(this.guidance()),
+    resetForRetry: () => this.guidance.set(EMPTY_SELFIE_GUIDANCE),
+    onFrameUnavailable: () => this.showCaptureFailure(SELFIE_CAPTURE_FRAME_NOT_READY_MESSAGE),
+    focusRejection: () => this.rejectionAction()?.nativeElement.focus(),
+    requestCaptureFocus: () => this.pendingFocus.set('capture'),
+    requestCameraFocus: () => this.pendingFocus.set('camera'),
+    onCameraNotReady: () => {
+      this.detectorStatus.set('error');
+      this.detectorError.set(SELFIE_CAMERA_NOT_READY_MESSAGE);
+    },
+    acceptBlob: (blob) => this.continue.emit(blob),
+  });
 
   private readonly bindStream = effect((onCleanup) => {
     const stream = this.stream();
@@ -174,97 +202,32 @@ export class SelfieCaptureComponent implements OnDestroy {
     });
   });
 
-  async handleVideoReady(): Promise<void> {
-    const stream = this.stream();
-    const video = this.video()?.nativeElement;
-    if (stream === null || video === undefined || video.srcObject !== stream) {
-      return;
-    }
-
-    await this.session.startInitial();
+  handleVideoReady(): Promise<void> {
+    return this.interaction.videoReady();
   }
 
   retryGuidance(): void {
-    const stream = this.stream();
-    const video = this.video()?.nativeElement;
-    if (stream === null || video === undefined) {
-      return;
-    }
-
-    this.rejectionVisible.set(false);
-    this.technicalFailure.set(null);
-    this.playbackFailure.set(false);
-    this.guidance.set(EMPTY_SELFIE_GUIDANCE);
-    void this.session.retry();
+    this.interaction.retryGuidance();
   }
 
   captureSelfie(): void {
-    if (!this.captureReady() || this.previewUrl() !== null) {
-      return;
-    }
-
-    if (!allGuidancePassed(this.guidance())) {
-      this.rejectionVisible.set(true);
-      queueMicrotask(() => this.rejectionAction()?.nativeElement.focus());
-      return;
-    }
-
-    const video = this.video()?.nativeElement;
-    if (video === undefined || video.videoWidth === 0 || video.videoHeight === 0) {
-      this.showCaptureFailure(SELFIE_CAPTURE_FRAME_NOT_READY_MESSAGE);
-      return;
-    }
-
-    const generation = this.session.beginWork();
-    video.pause();
-    this.captureReady.set(false);
-    this.capturedImage.capture(video, generation);
+    this.interaction.capture();
   }
 
   retake(): void {
-    const video = this.video()?.nativeElement;
-    if (video === undefined || this.detectorStatus() !== 'ready') {
-      return;
-    }
-
-    this.capturedImage.clearPreview();
-    this.rejectionVisible.set(false);
-    this.technicalFailure.set(null);
-    this.playbackFailure.set(false);
-    this.captureReady.set(false);
-    this.capturing.set(false);
-
-    void this.session.resume().then(() => {
-      if (this.captureReady()) {
-        this.pendingFocus.set('capture');
-      }
-    });
+    this.interaction.retake();
   }
 
   continueWithSelfie(): void {
-    const blob = this.capturedBlob();
-    if (this.previewUrl() !== null && blob !== null) {
-      this.continue.emit(blob);
-    }
+    this.interaction.accept();
   }
 
   dismissRejection(): void {
-    this.rejectionVisible.set(false);
-    this.pendingFocus.set('capture');
+    this.interaction.dismissRejection();
   }
 
   dismissTechnicalFailure(): void {
-    if (!this.captureReady()) {
-      this.technicalFailure.set(null);
-      this.playbackFailure.set(true);
-      this.detectorStatus.set('error');
-      this.detectorError.set(SELFIE_CAMERA_NOT_READY_MESSAGE);
-      this.pendingFocus.set('camera');
-      return;
-    }
-
-    this.technicalFailure.set(null);
-    this.pendingFocus.set('capture');
+    this.interaction.dismissTechnicalFailure();
   }
 
   containTechnicalFailureFocus(event: Event): void {
