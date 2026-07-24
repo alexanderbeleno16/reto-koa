@@ -63,6 +63,9 @@ On Windows PowerShell, use `npm.cmd` and `npx.cmd`; invoking the PowerShell shim
 
 ## Local development
 
+Install the host dependencies and run the deterministic checks from the
+repository root:
+
 ```powershell
 # Web
 Set-Location apps/web
@@ -73,11 +76,32 @@ npm.cmd run test:ci
 # API
 Set-Location ../api
 uv sync --python 3.12.11 --all-groups
-uv run ruff check .
-uv run mypy app
-uv run pytest
-uv run fastapi dev app/main.py
+uv run --frozen --no-sync ruff check .
+uv run --frozen --no-sync mypy app
+uv run --frozen --no-sync pytest
 ```
+
+Run the API and Angular development server in separate PowerShell terminals,
+starting each terminal at the repository root:
+
+```powershell
+# API terminal
+Set-Location apps/api
+uv run --frozen --no-sync fastapi dev app/main.py --host 127.0.0.1 --port 8001
+```
+
+```powershell
+# Web terminal
+Set-Location apps/web
+npm.cmd start
+```
+
+The Angular development proxy sends nested `/api/**` requests, including
+`/api/v1/verifications`, to `http://127.0.0.1:8001`. It is only a local
+`ng serve` setting; Docker Compose and Nginx keep using the API container's
+internal port 8000. Angular reads `apps/web/proxy.conf.json` when the
+development server starts, so after any proxy configuration change, stop the
+existing process with `Ctrl+C` and run `npm.cmd start` again.
 
 The dependency lockfiles are `apps/web/package-lock.json` and `apps/api/uv.lock`.
 
