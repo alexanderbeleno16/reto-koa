@@ -14,18 +14,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { MediaPipeFaceDetectorAdapter } from '../../camera/detection/mediapipe-face-detector.adapter';
-import {
-  CapturedImageController,
-  CapturedImageFailure,
-} from '../../camera/capture/captured-image-controller';
+import { CapturedImageController } from '../../camera/capture/captured-image-controller';
 import {
   CAPTURE_ENCODING_TIMEOUT_MS,
   CAPTURE_PLAYBACK_TIMEOUT_MS,
 } from '../../camera/capture/capture-lifecycle';
-import {
-  CaptureInitializationTimeoutError,
-  LiveCaptureSessionController,
-} from '../../camera/capture/live-capture-session';
+import { LiveCaptureSessionController } from '../../camera/capture/live-capture-session';
 import { ModalInteractionController } from '../../camera/capture/modal-interaction-controller';
 import {
   focusPendingCaptureAction,
@@ -38,6 +32,17 @@ import {
   SELFIE_GUIDANCE_THRESHOLDS,
 } from '../selfie-guidance';
 import { SelfieFrameAnalyzer } from '../selfie-frame-analyzer';
+import {
+  SELFIE_CAMERA_NOT_READY_MESSAGE,
+  SELFIE_CAPTURE_FRAME_NOT_READY_MESSAGE,
+  SelfieFeedback,
+  selfieAnalysisFailureFeedback,
+  selfieCaptureFailureFeedback,
+  selfieGuidanceAnnouncement,
+  selfieInitializationFailureFeedback,
+  selfiePlaybackFailureFeedback,
+  selfieRejectionReasons,
+} from '../selfie-feedback-policy';
 
 type DetectorStatus = 'waiting' | 'loading' | 'ready' | 'error';
 
@@ -68,11 +73,7 @@ export class SelfieCaptureComponent implements OnDestroy {
   readonly rejectionVisible = signal(false);
   readonly technicalFailure = signal<string | null>(null);
   readonly playbackFailure = signal(false);
-  readonly rejectionReasons = computed(() =>
-    Object.values(this.guidance()).flatMap((check) =>
-      check.passed || check.reason === null ? [] : [check.reason],
-    ),
-  );
+  readonly rejectionReasons = computed(() => selfieRejectionReasons(this.guidance()));
   readonly facePositioned = computed(() => this.guidance().face.passed);
   readonly guidanceStatusAnnouncement = signal('');
   private readonly updateGuidanceAnnouncement = effect((onCleanup) => {
@@ -81,17 +82,7 @@ export class SelfieCaptureComponent implements OnDestroy {
       return;
     }
 
-    const guidance = this.guidance();
-    const pendingChecks = [
-      guidance.lighting.passed ? null : 'iluminación',
-      guidance.face.passed ? null : 'posición del rostro',
-      guidance.sharpness.passed ? null : 'nitidez',
-    ].filter((label): label is string => label !== null);
-
-    const announcement =
-      pendingChecks.length === 0
-        ? 'Guía en vivo. Iluminación, posición del rostro y nitidez correctas.'
-        : `Guía en vivo. Revisa: ${pendingChecks.join(', ')}.`;
+    const announcement = selfieGuidanceAnnouncement(this.guidance());
     scheduleStableAnnouncement(this.guidanceStatusAnnouncement, announcement, onCleanup);
   });
 
@@ -135,9 +126,10 @@ export class SelfieCaptureComponent implements OnDestroy {
     onPreparing: () => this.prepareGuidance(),
     onReady: () => this.markGuidanceReady(),
     onReset: () => this.resetViewState(),
-    onPlaybackFailure: (error) => this.handlePlaybackFailure(error),
-    onInitializationFailure: (error) => this.handleInitializationFailure(error),
-    onAnalysisFailure: (error) => this.handleAnalysisFailure(error),
+    onPlaybackFailure: (error) => this.handlePlaybackFailure(selfiePlaybackFailureFeedback(error)),
+    onInitializationFailure: (error) =>
+      this.handleGuidanceFailure(selfieInitializationFailureFeedback(error)),
+    onAnalysisFailure: (error) => this.handleGuidanceFailure(selfieAnalysisFailureFeedback(error)),
     analyzeFrame: (video, timestamp) => this.analyzeFrame(video, timestamp),
   });
   private readonly capturedImage = new CapturedImageController({
@@ -156,8 +148,9 @@ export class SelfieCaptureComponent implements OnDestroy {
       context.scale(-1, 1);
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
     },
-    onFailure: (failure) => this.handleCaptureFailure(failure),
-    onPlaybackUnavailable: (error) => this.handlePlaybackFailure(error),
+    onFailure: (failure) => this.handleCaptureFailure(selfieCaptureFailureFeedback(failure)),
+    onPlaybackUnavailable: (error) =>
+      this.handlePlaybackFailure(selfiePlaybackFailureFeedback(error)),
     onPreviewReady: () => this.pendingFocus.set('retake'),
   });
 
@@ -218,9 +211,7 @@ export class SelfieCaptureComponent implements OnDestroy {
 
     const video = this.video()?.nativeElement;
     if (video === undefined || video.videoWidth === 0 || video.videoHeight === 0) {
-      this.showCaptureFailure(
-        'El cuadro de la cámara aún no está listo. Espera un momento y vuelve a intentarlo.',
-      );
+      this.showCaptureFailure(SELFIE_CAPTURE_FRAME_NOT_READY_MESSAGE);
       return;
     }
 
@@ -267,7 +258,7 @@ export class SelfieCaptureComponent implements OnDestroy {
       this.technicalFailure.set(null);
       this.playbackFailure.set(true);
       this.detectorStatus.set('error');
-      this.detectorError.set('La cámara todavía no está lista. Reinicia la cámara para continuar.');
+      this.detectorError.set(SELFIE_CAMERA_NOT_READY_MESSAGE);
       this.pendingFocus.set('camera');
       return;
     }
@@ -327,46 +318,17 @@ export class SelfieCaptureComponent implements OnDestroy {
     this.guidance.set(EMPTY_SELFIE_GUIDANCE);
   }
 
-  private handleInitializationFailure(error: unknown): void {
-    console.error('Selfie face detector initialization failed.', error);
+  private handleGuidanceFailure(feedback: SelfieFeedback): void {
+    this.writeFeedbackLog(feedback);
     this.detectorStatus.set('error');
-    this.detectorError.set(
-      error instanceof CaptureInitializationTimeoutError
-        ? 'La guía en vivo agotó el tiempo de espera durante la carga. Selecciona «Reintentar guía».'
-        : 'No se pudo iniciar la guía en vivo. Selecciona «Reintentar guía» o usa un navegador compatible.',
-    );
+    this.detectorError.set(feedback.userMessage);
     this.captureReady.set(false);
     this.guidance.set(EMPTY_SELFIE_GUIDANCE);
   }
 
-  private handleCaptureFailure(failure: CapturedImageFailure): void {
-    switch (failure.kind) {
-      case 'context-unavailable':
-        this.showCaptureFailure(
-          'El navegador no pudo preparar la selfie. Selecciona «Intentar de nuevo».',
-        );
-        return;
-      case 'encoding-timeout':
-        console.warn('Selfie capture encoding failed.', failure.error);
-        this.showCaptureFailure(
-          'La selfie agotó el tiempo de preparación. Selecciona «Intentar de nuevo».',
-        );
-        return;
-      case 'encoding-failed':
-        console.warn('Selfie capture encoding failed.', failure.error);
-        this.showCaptureFailure('No se pudo preparar la selfie. Selecciona «Intentar de nuevo».');
-        return;
-      case 'empty-blob':
-        this.showCaptureFailure(
-          'El navegador devolvió una selfie vacía. Selecciona «Intentar de nuevo».',
-        );
-        return;
-      case 'preview-failed':
-        console.warn('Selfie preview creation failed.', failure.error);
-        this.showCaptureFailure(
-          'No se pudo crear la vista previa de la selfie. Selecciona «Intentar de nuevo».',
-        );
-    }
+  private handleCaptureFailure(feedback: SelfieFeedback): void {
+    this.writeFeedbackLog(feedback);
+    this.showCaptureFailure(feedback.userMessage);
   }
 
   private analyzeFrame(video: HTMLVideoElement, timestamp: number): void {
@@ -375,22 +337,10 @@ export class SelfieCaptureComponent implements OnDestroy {
     );
   }
 
-  private handleAnalysisFailure(error: unknown): void {
-    console.error('Selfie frame analysis failed.', error);
+  private handlePlaybackFailure(feedback: SelfieFeedback): void {
+    this.writeFeedbackLog(feedback);
     this.detectorStatus.set('error');
-    this.detectorError.set(
-      'La guía en vivo se detuvo inesperadamente. Selecciona «Reintentar guía».',
-    );
-    this.captureReady.set(false);
-    this.guidance.set(EMPTY_SELFIE_GUIDANCE);
-  }
-
-  private handlePlaybackFailure(error: unknown): void {
-    console.warn('Selfie camera playback failed.', error);
-    this.detectorStatus.set('error');
-    this.detectorError.set(
-      'No se pudo reproducir la cámara en vivo. Reinicia la cámara para continuar.',
-    );
+    this.detectorError.set(feedback.userMessage);
     this.playbackFailure.set(true);
     this.captureReady.set(false);
     this.capturing.set(false);
@@ -400,5 +350,14 @@ export class SelfieCaptureComponent implements OnDestroy {
   private showCaptureFailure(reason: string): void {
     this.technicalFailure.set(reason);
     this.pendingFocus.set('technical');
+  }
+
+  private writeFeedbackLog(feedback: SelfieFeedback): void {
+    const log = feedback.log;
+    if (log?.level === 'error') {
+      console.error(log.message, log.error);
+    } else if (log?.level === 'warn') {
+      console.warn(log.message, log.error);
+    }
   }
 }
