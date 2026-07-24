@@ -36,11 +36,10 @@ import {
   allDocumentGuidancePassed,
   DocumentGuidance,
   EMPTY_DOCUMENT_GUIDANCE,
-  evaluateDocumentGuidance,
   NormalizedFaceBox,
-  normalizeFaceBoxes,
 } from '../document-guidance';
 import { DOCUMENT_TYPE_LABELS, DocumentType } from '../../flow/verification.models';
+import { DocumentFrameAnalyzer } from '../document-frame-analyzer';
 
 type DetectorStatus = 'waiting' | 'loading' | 'ready' | 'error';
 
@@ -103,6 +102,7 @@ export class DocumentCaptureComponent implements OnDestroy {
   private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly detector = inject(MediaPipeFaceDetectorAdapter);
+  private readonly frameAnalyzer = new DocumentFrameAnalyzer(this.detector);
   private readonly initializationTimeoutMs = inject(DOCUMENT_GUIDANCE_INITIALIZATION_TIMEOUT_MS);
   private readonly encodingTimeoutMs = inject(CAPTURE_ENCODING_TIMEOUT_MS);
   private readonly playbackTimeoutMs = inject(CAPTURE_PLAYBACK_TIMEOUT_MS);
@@ -382,18 +382,13 @@ export class DocumentCaptureComponent implements OnDestroy {
   }
 
   private analyzeFrame(video: HTMLVideoElement, timestamp: number): void {
-    const faces = this.detector.detect(video, timestamp);
-    const frame = this.readDownscaledFrame(video);
-    this.guidance.set(evaluateDocumentGuidance(faces, frame));
-    const displayWidth = video.clientWidth || video.videoWidth;
-    const displayHeight = video.clientHeight || video.videoHeight;
-    this.faceBoxes.set(
-      normalizeFaceBoxes({
-        faces,
-        frame: { width: video.videoWidth, height: video.videoHeight },
-        display: { width: displayWidth, height: displayHeight },
-      }),
+    const analysis = this.frameAnalyzer.analyze(
+      video,
+      this.analysisCanvas().nativeElement,
+      timestamp,
     );
+    this.guidance.set(analysis.guidance);
+    this.faceBoxes.set(analysis.faceBoxes);
   }
 
   private handleAnalysisFailure(error: unknown): void {
@@ -405,21 +400,6 @@ export class DocumentCaptureComponent implements OnDestroy {
     this.captureReady.set(false);
     this.guidance.set(EMPTY_DOCUMENT_GUIDANCE);
     this.faceBoxes.set([]);
-  }
-
-  private readDownscaledFrame(video: HTMLVideoElement): ImageData {
-    const canvas = this.analysisCanvas().nativeElement;
-    canvas.width = IMAGE_GUIDANCE_THRESHOLDS.analysisWidth;
-    canvas.height = Math.max(
-      1,
-      Math.round((IMAGE_GUIDANCE_THRESHOLDS.analysisWidth * video.videoHeight) / video.videoWidth),
-    );
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (context === null) {
-      throw new Error('Canvas analysis is unavailable.');
-    }
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    return context.getImageData(0, 0, canvas.width, canvas.height);
   }
 
   private handlePlaybackFailure(error: unknown): void {

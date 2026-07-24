@@ -33,12 +33,11 @@ import {
 } from '../../camera/capture/capture-view-state';
 import {
   allGuidancePassed,
-  analyzeFramePixels,
   EMPTY_SELFIE_GUIDANCE,
-  evaluateFaceGuidance,
   SelfieGuidance,
   SELFIE_GUIDANCE_THRESHOLDS,
 } from '../selfie-guidance';
+import { SelfieFrameAnalyzer } from '../selfie-frame-analyzer';
 
 type DetectorStatus = 'waiting' | 'loading' | 'ready' | 'error';
 
@@ -99,6 +98,7 @@ export class SelfieCaptureComponent implements OnDestroy {
   private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly detector = inject(MediaPipeFaceDetectorAdapter);
+  private readonly frameAnalyzer = new SelfieFrameAnalyzer(this.detector);
   private readonly initializationTimeoutMs = inject(SELFIE_GUIDANCE_INITIALIZATION_TIMEOUT_MS);
   private readonly encodingTimeoutMs = inject(CAPTURE_ENCODING_TIMEOUT_MS);
   private readonly playbackTimeoutMs = inject(CAPTURE_PLAYBACK_TIMEOUT_MS);
@@ -370,14 +370,9 @@ export class SelfieCaptureComponent implements OnDestroy {
   }
 
   private analyzeFrame(video: HTMLVideoElement, timestamp: number): void {
-    const faces = this.detector.detect(video, timestamp);
-    const frame = this.readDownscaledFrame(video);
-    const pixels = analyzeFramePixels(frame);
-    this.guidance.set({
-      lighting: pixels.lighting,
-      face: evaluateFaceGuidance(faces, video.videoWidth, video.videoHeight),
-      sharpness: pixels.sharpness,
-    });
+    this.guidance.set(
+      this.frameAnalyzer.analyze(video, this.analysisCanvas().nativeElement, timestamp),
+    );
   }
 
   private handleAnalysisFailure(error: unknown): void {
@@ -388,21 +383,6 @@ export class SelfieCaptureComponent implements OnDestroy {
     );
     this.captureReady.set(false);
     this.guidance.set(EMPTY_SELFIE_GUIDANCE);
-  }
-
-  private readDownscaledFrame(video: HTMLVideoElement): ImageData {
-    const canvas = this.analysisCanvas().nativeElement;
-    canvas.width = SELFIE_GUIDANCE_THRESHOLDS.analysisWidth;
-    canvas.height = Math.max(
-      1,
-      Math.round((SELFIE_GUIDANCE_THRESHOLDS.analysisWidth * video.videoHeight) / video.videoWidth),
-    );
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (context === null) {
-      throw new Error('Canvas analysis is unavailable.');
-    }
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    return context.getImageData(0, 0, canvas.width, canvas.height);
   }
 
   private handlePlaybackFailure(error: unknown): void {
