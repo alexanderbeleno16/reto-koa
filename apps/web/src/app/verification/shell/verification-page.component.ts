@@ -7,7 +7,6 @@ import {
   inject,
   OnDestroy,
   OnInit,
-  signal,
   viewChild,
 } from '@angular/core';
 import { CameraPermissionService } from '../camera/permission/camera-permission.service';
@@ -15,13 +14,9 @@ import { CameraPermissionDialogComponent } from '../camera/permission/camera-per
 import { DocumentCaptureComponent } from '../document/document-capture/document-capture.component';
 import { DocumentTypeSelectionComponent } from '../document/document-type-selection/document-type-selection.component';
 import { SelfieCaptureComponent } from '../selfie/selfie-capture/selfie-capture.component';
+import { VerificationFlowFacade } from '../flow/verification-flow.facade';
+import { DocumentType } from '../flow/verification.models';
 import { VerificationStepperComponent } from './verification-stepper/verification-stepper.component';
-import {
-  createVerificationSteps,
-  initialVerificationState,
-  verificationReducer,
-} from '../flow/verification-machine';
-import { DOCUMENT_TYPE_LABELS, DocumentType } from '../flow/verification.models';
 
 @Component({
   selector: 'app-verification-page',
@@ -32,28 +27,23 @@ import { DOCUMENT_TYPE_LABELS, DocumentType } from '../flow/verification.models'
     SelfieCaptureComponent,
     VerificationStepperComponent,
   ],
+  providers: [VerificationFlowFacade],
   templateUrl: './verification-page.component.html',
   styleUrl: './verification-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VerificationPageComponent implements OnInit, OnDestroy {
   readonly cameraPermission = inject(CameraPermissionService);
-  private readonly verificationState = signal(initialVerificationState);
-  readonly capturedSelfie = signal<Blob | null>(null);
-  readonly capturedDocument = signal<Blob | null>(null);
+  readonly flow = inject(VerificationFlowFacade);
+  readonly steps = this.flow.steps;
+  readonly currentStep = this.flow.currentStep;
+  readonly selectedDocumentType = this.flow.selectedDocumentType;
+  readonly selectedDocumentTypeLabel = this.flow.selectedDocumentTypeLabel;
+  readonly progressText = this.flow.progressText;
   private readonly cameraWorkspace = viewChild<ElementRef<HTMLElement>>('cameraWorkspace');
   private readonly activeStepWorkspace = viewChild<ElementRef<HTMLElement>>('activeStepWorkspace');
   private wasPermissionRequired = true;
-  private previousStep = initialVerificationState.currentStep;
-  readonly steps = computed(() => createVerificationSteps(this.verificationState()));
-  readonly currentStep = computed(() => this.verificationState().currentStep);
-  readonly selectedDocumentType = computed(() => this.verificationState().documentType);
-  readonly selectedDocumentTypeLabel = computed(() => {
-    const documentType = this.selectedDocumentType();
-    return documentType === null
-      ? 'documento'
-      : DOCUMENT_TYPE_LABELS[documentType].toLocaleLowerCase('es');
-  });
+  private previousStep = this.flow.currentStep();
   readonly cameraStepActive = computed(() => {
     const currentStep = this.currentStep();
     return currentStep === 'selfie' || currentStep === 'document-photo';
@@ -61,11 +51,6 @@ export class VerificationPageComponent implements OnInit, OnDestroy {
   readonly cameraGateRequired = computed(
     () => this.cameraStepActive() && this.cameraPermission.permissionRequired(),
   );
-  readonly progressText = computed(() => {
-    const steps = this.steps();
-    const activeIndex = steps.findIndex((step) => step.status === 'active');
-    return `Paso ${activeIndex + 1} de ${steps.length}`;
-  });
   private readonly restoreFocusAfterGate = effect(() => {
     const permissionRequired = this.cameraGateRequired();
     if (this.wasPermissionRequired && !permissionRequired) {
@@ -101,39 +86,23 @@ export class VerificationPageComponent implements OnInit, OnDestroy {
   }
 
   completeSelfie(blob: Blob): void {
-    if (this.verificationState().currentStep !== 'selfie') {
-      return;
+    if (this.flow.completeSelfie(blob)) {
+      this.cameraPermission.releaseCamera();
     }
-
-    this.capturedSelfie.set(blob);
-    this.verificationState.update((state) =>
-      verificationReducer(state, { type: 'selfie-completed' }),
-    );
-    this.cameraPermission.releaseCamera();
   }
 
   selectDocumentType(documentType: DocumentType): void {
-    this.verificationState.update((state) =>
-      verificationReducer(state, { type: 'document-type-selected', documentType }),
-    );
+    this.flow.selectDocumentType(documentType);
   }
 
   continueDocumentType(): void {
-    this.verificationState.update((state) => verificationReducer(state, { type: 'advance' }));
+    this.flow.advanceDocumentType();
   }
 
   completeDocument(blob: Blob): void {
-    if (this.verificationState().currentStep !== 'document-photo') {
-      return;
+    if (this.flow.completeDocument(blob)) {
+      this.cameraPermission.releaseCamera();
     }
-
-    this.capturedDocument.set(blob);
-    this.verificationState.update((state) =>
-      verificationReducer(verificationReducer(state, { type: 'document-photo-captured' }), {
-        type: 'advance',
-      }),
-    );
-    this.cameraPermission.releaseCamera();
   }
 
   ngOnDestroy(): void {

@@ -284,7 +284,7 @@ describe('VerificationPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(fixture.componentInstance.capturedSelfie()).toBe(blob);
+    expect(fixture.componentInstance.flow.capturedSelfie()).toBe(blob);
     expect(acquired.track.stop).toHaveBeenCalledOnce();
     expect(fixture.nativeElement.textContent).toContain('Paso 2 de 4');
     expect(fixture.nativeElement.textContent).toContain('Selecciona tu tipo de documento');
@@ -331,7 +331,7 @@ describe('VerificationPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(fixture.componentInstance.capturedSelfie()).toBe(blob);
+    expect(fixture.componentInstance.flow.capturedSelfie()).toBe(blob);
     expect(fixture.nativeElement.textContent).toContain('Paso 3 de 4');
     expect(fixture.nativeElement.textContent).toContain('Fotografía tu licencia de conducción');
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).not.toBeNull();
@@ -406,8 +406,8 @@ describe('VerificationPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(fixture.componentInstance.capturedDocument()).toBe(documentBlob);
-    expect(fixture.componentInstance.capturedSelfie()).not.toBeNull();
+    expect(fixture.componentInstance.flow.capturedDocument()).toBe(documentBlob);
+    expect(fixture.componentInstance.flow.capturedSelfie()).not.toBeNull();
     expect(fixture.componentInstance.selectedDocumentType()).not.toBeNull();
     expect(acquired.track.stop).toHaveBeenCalledOnce();
     expect(fixture.nativeElement.textContent).toContain('Paso 4 de 4');
@@ -440,25 +440,29 @@ describe('VerificationPageComponent', () => {
     fixture.componentInstance.completeDocument(retainedBlob);
     fixture.detectChanges();
     await fixture.whenStable();
+    const release = vi.spyOn(fixture.componentInstance.cameraPermission, 'releaseCamera');
     const staleBlob = new Blob(['stale-document'], { type: 'image/jpeg' });
 
     fixture.componentInstance.completeDocument(staleBlob);
     fixture.detectChanges();
 
     expect(fixture.componentInstance.currentStep()).toBe('result');
-    expect(fixture.componentInstance.capturedDocument()).toBe(retainedBlob);
+    expect(fixture.componentInstance.flow.capturedDocument()).toBe(retainedBlob);
+    expect(release).not.toHaveBeenCalled();
   });
 
   it('ignores a stale duplicate selfie event after Step 1 and retains the first Blob', async () => {
     const fixture = await render(createNavigator(createPermissionStatus('granted')));
     const retainedBlob = await reachDocumentTypeStep(fixture);
+    const release = vi.spyOn(fixture.componentInstance.cameraPermission, 'releaseCamera');
     const staleBlob = new Blob(['stale-selfie'], { type: 'image/jpeg' });
 
     fixture.componentInstance.completeSelfie(staleBlob);
     fixture.detectChanges();
 
     expect(fixture.componentInstance.currentStep()).toBe('document-type');
-    expect(fixture.componentInstance.capturedSelfie()).toBe(retainedBlob);
+    expect(fixture.componentInstance.flow.capturedSelfie()).toBe(retainedBlob);
+    expect(release).not.toHaveBeenCalled();
   });
 
   it('keeps the camera stream active while Retake remains inside Step 1', async () => {
