@@ -165,6 +165,17 @@ describe('VerificationPageComponent', () => {
     expect(getUserMedia).not.toHaveBeenCalled();
   });
 
+  it('renders the KOA Verify brand asset as a labeled home link', async () => {
+    const fixture = await render(createNavigator(createPermissionStatus('granted')));
+    const brand = fixture.nativeElement.querySelector('a.brand') as HTMLAnchorElement;
+    const logo = brand.querySelector('img.brand__logo') as HTMLImageElement;
+
+    expect(brand.getAttribute('href')).toBe('/');
+    expect(brand.getAttribute('aria-label')).toBe('Inicio de KOA Verify');
+    expect(logo.getAttribute('src')).toBe('/assets/branding/koa-verify-logo.png');
+    expect(logo.getAttribute('alt')).toBe('');
+  });
+
   it('wires an acquired stream to live video, restores focus, and releases tracks on teardown', async () => {
     const acquired = createStream();
     const status = createPermissionStatus('prompt');

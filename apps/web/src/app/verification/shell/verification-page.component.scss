@@ -24,12 +24,6 @@
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.75rem;
-  color: var(--koa-navy);
-  font-family: Montserrat, 'Segoe UI', sans-serif;
-  font-size: clamp(1.4rem, 4vw, 2rem);
-  font-weight: 900;
-  letter-spacing: -0.04em;
   text-decoration: none;
 
   &:focus-visible {
@@ -39,22 +33,10 @@
   }
 }
 
-.brand__mark {
-  display: grid;
-  width: 2.5rem;
-  height: 2.5rem;
-  place-items: center;
-  border-radius: 0.65rem;
-  background: var(--koa-mint);
-
-  svg {
-    width: 1.7rem;
-    fill: none;
-    stroke: currentcolor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 2.2;
-  }
+.brand__logo {
+  display: block;
+  width: clamp(10rem, 28vw, 12.875rem);
+  height: auto;
 }
 
 .header__privacy {
