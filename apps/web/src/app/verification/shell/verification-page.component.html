@@ -162,6 +162,7 @@
         <app-verification-result
           [state]="verificationResult()"
           (retry)="retryVerification()"
+          (correctDocument)="correctDocument()"
           (restart)="restartVerification()"
         />
 

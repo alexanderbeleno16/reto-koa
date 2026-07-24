@@ -129,6 +129,40 @@
   </ul>
 
   @if (previewUrl() !== null) {
+    @if (uploadedPreview()) {
+      <p class="guidance-message" data-document-rotation-guidance>
+        Asegúrate de que el rostro del documento se vea vertical.
+      </p>
+      <div
+        class="capture-actions document-rotation-actions"
+        role="group"
+        aria-label="Orientación de la foto del documento"
+      >
+        <button
+          type="button"
+          class="button button--secondary"
+          data-rotate-document-left
+          [disabled]="uploadProcessing()"
+          (click)="rotateUploadedDocument(-1)"
+        >
+          Girar a la izquierda
+        </button>
+        <button
+          type="button"
+          class="button button--secondary"
+          data-rotate-document-right
+          [disabled]="uploadProcessing()"
+          (click)="rotateUploadedDocument(1)"
+        >
+          Girar a la derecha
+        </button>
+      </div>
+      @if (uploadProcessing()) {
+        <p class="guidance-message" data-document-upload-status role="status">
+          Analizando la imagen del documento…
+        </p>
+      }
+    }
     <div class="capture-actions">
       <button
         #retakeAction
@@ -143,6 +177,7 @@
         type="button"
         class="button button--primary"
         data-continue-document
+        [disabled]="capturedBlob() === null || uploadProcessing()"
         (click)="continueWithDocument()"
       >
         Continuar

@@ -91,6 +91,25 @@ export class VerificationFlowFacade implements OnDestroy {
     return this.startVerification();
   }
 
+  correctDocument(): boolean {
+    const request = this.verificationRequestState();
+    if (request.status !== 'error' || request.code !== 'face_not_detected') {
+      return false;
+    }
+
+    const currentState = this.verificationState();
+    const nextState = verificationReducer(currentState, { type: 'correct-document' });
+    if (nextState === currentState) {
+      return false;
+    }
+
+    this.cancelActiveRequest();
+    this.capturedDocumentState.set(null);
+    this.verificationRequestState.set({ status: 'idle' });
+    this.verificationState.set(nextState);
+    return true;
+  }
+
   restartVerification(): void {
     this.cancelActiveRequest();
     this.verificationState.set(createInitialState());

@@ -598,7 +598,16 @@ describe('DocumentCaptureComponent', () => {
     await vi.waitFor(() => expect(fixture.componentInstance.previewUrl()).toBe('blob:uploaded'));
     fixture.detectChanges();
 
-    expect(context.drawImage).toHaveBeenLastCalledWith(image, 0, 0, 1920, 960);
+    expect(
+      fixture.nativeElement.querySelector('[data-document-rotation-guidance]').textContent,
+    ).toContain('rostro del documento se vea vertical');
+    expect(fixture.nativeElement.querySelector('[data-rotate-document-left]').textContent).toContain(
+      'Girar a la izquierda',
+    );
+    expect(fixture.nativeElement.querySelector('[data-rotate-document-right]').textContent).toContain(
+      'Girar a la derecha',
+    );
+    expect(context.drawImage).toHaveBeenCalledWith(image, 0, 0, 1920, 960);
     expect(createObjectUrl).toHaveBeenCalledWith(encoded);
     expect(fixture.componentInstance.capturedBlob()).toBe(encoded);
     (fixture.nativeElement.querySelector('[data-continue-document]') as HTMLButtonElement).click();

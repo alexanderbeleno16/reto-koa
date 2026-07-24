@@ -85,6 +85,7 @@ export class DocumentCaptureComponent implements OnDestroy {
   readonly playbackFailure = signal(false);
   readonly uploadProcessing = signal(false);
   readonly uploadError = signal<string | null>(null);
+  readonly uploadedPreview = signal(false);
   readonly documentUploadAccept = DOCUMENT_UPLOAD_ACCEPT;
   readonly documentTypeLabel = computed(() => DOCUMENT_TYPE_LABELS[this.documentType()]);
   readonly rejectionReasons = computed(() => documentRejectionReasons(this.guidance()));
@@ -172,6 +173,7 @@ export class DocumentCaptureComponent implements OnDestroy {
     onPlaybackUnavailable: (error) =>
       this.handlePlaybackFailure(documentPlaybackFailureFeedback(error)),
     onPreviewReady: () => {
+      this.uploadedPreview.set(false);
       this.faceBoxes.set([]);
       this.pendingFocus.set('retake');
     },
@@ -192,8 +194,10 @@ export class DocumentCaptureComponent implements OnDestroy {
       this.guidance.set(guidance);
       this.faceBoxes.set([]);
     },
+    invalidateAcceptedBlob: () => this.capturedBlob.set(null),
     clearPreview: () => this.capturedImage.clearPreview(),
     acceptPreview: (blob, url) => {
+      this.uploadedPreview.set(true);
       this.capturedBlob.set(blob);
       this.previewUrl.set(url);
       this.pendingFocus.set('retake');
@@ -285,7 +289,12 @@ export class DocumentCaptureComponent implements OnDestroy {
 
   retake(): void {
     this.documentUpload.cancel();
+    this.uploadedPreview.set(false);
     this.interaction.retake();
+  }
+
+  rotateUploadedDocument(direction: -1 | 1): void {
+    this.documentUpload.rotate(direction);
   }
 
   continueWithDocument(): void {
@@ -335,6 +344,8 @@ export class DocumentCaptureComponent implements OnDestroy {
   }
 
   private resetViewState(): void {
+    this.documentUpload.cancel();
+    this.uploadedPreview.set(false);
     this.capturedImage.clearPreview();
     this.detectorStatus.set('waiting');
     this.detectorError.set(null);

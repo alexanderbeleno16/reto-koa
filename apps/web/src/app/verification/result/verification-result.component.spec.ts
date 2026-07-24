@@ -175,4 +175,21 @@ describe('VerificationResultComponent', () => {
     expect(restart).toHaveBeenCalledOnce();
     expect(retry).toHaveBeenCalledOnce();
   });
+
+  it('offers document correction instead of retry when no document face was detected', () => {
+    const correctDocument = vi.fn();
+    fixture.componentInstance.correctDocument.subscribe(correctDocument);
+    const element = render({
+      status: 'error',
+      code: 'face_not_detected',
+      message: 'No se detectó un rostro.',
+      retryable: false,
+    });
+    const action = element.querySelector('[data-correct-document]') as HTMLButtonElement;
+
+    expect(action.textContent).toContain('Corregir documento');
+    expect(element.querySelector('[data-retry-verification]')).toBeNull();
+    action.click();
+    expect(correctDocument).toHaveBeenCalledOnce();
+  });
 });

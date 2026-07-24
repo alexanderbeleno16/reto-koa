@@ -150,6 +150,30 @@ describe('verificationReducer', () => {
       }),
     ).toBe(initialVerificationState);
   });
+
+  it('returns from result to document capture while preserving the selfie and document type', () => {
+    const resultState = {
+      ...initialVerificationState,
+      currentStep: 'result' as const,
+      completedSteps: ['selfie', 'document-type', 'document-photo'] as const,
+      selfieCaptured: true,
+      documentType: DocumentType.Carne,
+      documentPhotoCaptured: true,
+    };
+
+    const corrected = verificationReducer(resultState, { type: 'correct-document' });
+
+    expect(corrected).toMatchObject({
+      currentStep: 'document-photo',
+      completedSteps: ['selfie', 'document-type'],
+      selfieCaptured: true,
+      documentType: DocumentType.Carne,
+      documentPhotoCaptured: false,
+    });
+    expect(
+      verificationReducer(initialVerificationState, { type: 'correct-document' }),
+    ).toBe(initialVerificationState);
+  });
 });
 
 function createStatuses(state: Parameters<typeof verificationReducer>[0]): string[] {

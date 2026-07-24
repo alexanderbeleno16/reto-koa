@@ -41,4 +41,5 @@ export type VerificationAction =
       readonly documentType: DocumentType;
     }
   | { readonly type: 'document-photo-captured' }
+  | { readonly type: 'correct-document' }
   | { readonly type: 'advance' };

@@ -79,14 +79,25 @@
           >
             Reiniciar verificación
           </button>
-          <button
-            type="button"
-            class="result-card__action"
-            data-retry-verification
-            (click)="retry.emit()"
-          >
-            Intentar nuevamente
-          </button>
+          @if (view.code === 'face_not_detected') {
+            <button
+              type="button"
+              class="result-card__action"
+              data-correct-document
+              (click)="correctDocument.emit()"
+            >
+              Corregir documento
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="result-card__action"
+              data-retry-verification
+              (click)="retry.emit()"
+            >
+              Intentar nuevamente
+            </button>
+          }
         </div>
       </section>
     }

@@ -158,7 +158,7 @@ describe('VerificationFlowFacade', () => {
     expect(facade.verificationResult()).toEqual({ status: 'pending' });
   });
 
-  it('explicitly retries a non-retryable error with retained Blobs and blocks duplicate submit', () => {
+  it('returns a face detection error to document capture without losing the selfie or type', () => {
     const selfie = enterDocumentStep();
     const document = new Blob(['document'], { type: 'image/png' });
     const normalizedMessage =
@@ -175,19 +175,14 @@ describe('VerificationFlowFacade', () => {
       retryable: false,
     });
 
-    expect(facade.retryVerification()).toBe(true);
-    expect(client.requests).toHaveLength(2);
-    expect(client.requests[1]).toEqual({
-      selfie,
-      document,
-      documentType: DocumentType.Carne,
-    });
+    expect(facade.correctDocument()).toBe(true);
+    expect(client.requests).toHaveLength(1);
     expect(facade.capturedSelfie()).toBe(selfie);
-    expect(facade.capturedDocument()).toBe(document);
-    expect(facade.verificationResult()).toEqual({ status: 'pending' });
-
-    expect(facade.retryVerification()).toBe(false);
-    expect(client.requests).toHaveLength(2);
+    expect(facade.capturedDocument()).toBeNull();
+    expect(facade.selectedDocumentType()).toBe(DocumentType.Carne);
+    expect(facade.currentStep()).toBe('document-photo');
+    expect(facade.verificationResult()).toEqual({ status: 'idle' });
+    expect(facade.correctDocument()).toBe(false);
   });
 
   it('uses the controlled fallback for unexpected client errors', () => {

@@ -87,4 +87,8 @@
   }
 
   @include capture.capture-mobile-actions;
+
+  .document-rotation-actions {
+    flex-direction: column;
+  }
 }

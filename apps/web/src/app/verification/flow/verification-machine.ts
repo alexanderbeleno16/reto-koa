@@ -53,6 +53,17 @@ export function verificationReducer(
       return state.currentStep === 'document-photo'
         ? { ...state, documentPhotoCaptured: true }
         : state;
+    case 'correct-document':
+      return state.currentStep === 'result'
+        ? {
+            ...state,
+            currentStep: 'document-photo',
+            completedSteps: state.completedSteps.filter(
+              (step) => step !== 'document-photo' && step !== 'result',
+            ),
+            documentPhotoCaptured: false,
+          }
+        : state;
     case 'advance':
       return advance(state);
   }

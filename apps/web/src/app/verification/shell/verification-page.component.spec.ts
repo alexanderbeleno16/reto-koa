@@ -528,6 +528,48 @@ describe('VerificationPageComponent', () => {
     );
   });
 
+  it('returns face detection errors to document capture with retained identity context', async () => {
+    const acquired = createStream();
+    const fixture = await render(
+      createNavigator(createPermissionStatus('granted'), {
+        getUserMedia: vi.fn().mockResolvedValue(acquired.stream),
+      }),
+    );
+    await reachDocumentPhotoStep(fixture, 'carne');
+    const selfie = fixture.componentInstance.flow.capturedSelfie();
+    const reacquire = vi
+      .spyOn(
+        fixture.componentInstance.cameraPermission,
+        'reacquireCameraIfPermissionGranted',
+      )
+      .mockResolvedValue(undefined);
+    const documentBlob = new Blob(['document'], { type: 'image/jpeg' });
+
+    fixture.componentInstance.completeDocument(documentBlob);
+    fixture.detectChanges();
+    verificationClient.responses[0].error(
+      new VerificationApiError('face_not_detected', 'No se detectó un rostro.', false),
+    );
+    fixture.detectChanges();
+
+    (
+      fixture.nativeElement.querySelector('[data-correct-document]') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.currentStep()).toBe('document-photo');
+    expect(fixture.componentInstance.flow.capturedSelfie()).toBe(selfie);
+    expect(fixture.componentInstance.flow.selectedDocumentType()).toBe(DocumentType.Carne);
+    expect(fixture.componentInstance.flow.capturedDocument()).toBeNull();
+    expect(fixture.componentInstance.flow.verificationResult()).toEqual({ status: 'idle' });
+    expect(reacquire).toHaveBeenCalledWith('environment');
+    expect(fixture.componentInstance.cameraGateRequired()).toBe(true);
+    expect(document.activeElement).toBe(
+      fixture.nativeElement.querySelector('[role="dialog"] button'),
+    );
+  });
+
   it('restarts a non-retryable result and restores the selfie camera gate focus', async () => {
     const acquired = createStream();
     const fixture = await render(

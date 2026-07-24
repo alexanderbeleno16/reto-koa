@@ -29,6 +29,7 @@ type VerificationResultPresentation =
     }
   | {
       readonly kind: 'error';
+      readonly code: string;
       readonly message: string;
     };
 
@@ -42,6 +43,7 @@ export class VerificationResultComponent {
   readonly state = input.required<VerificationRequestState>();
   readonly retry = output<void>();
   readonly restart = output<void>();
+  readonly correctDocument = output<void>();
   readonly presentation = computed<VerificationResultPresentation>(() => {
     const state = this.state();
     if (state.status === 'idle' || state.status === 'pending') {
@@ -50,6 +52,7 @@ export class VerificationResultComponent {
     if (state.status === 'error') {
       return {
         kind: 'error',
+        code: state.code,
         message: state.message,
       };
     }

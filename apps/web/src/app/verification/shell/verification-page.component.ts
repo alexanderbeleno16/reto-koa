@@ -135,6 +135,10 @@ export class VerificationPageComponent implements OnInit, OnDestroy {
     this.flow.retryVerification();
   }
 
+  correctDocument(): void {
+    this.flow.correctDocument();
+  }
+
   restartVerification(): void {
     this.cameraPermission.releaseCamera();
     this.flow.restartVerification();
