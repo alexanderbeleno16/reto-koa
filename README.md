@@ -7,15 +7,16 @@ Minimal polyglot monorepo scaffold for an Angular web application, a FastAPI ser
 - `apps/web` is an Angular 22 standalone identity-verification shell. It
   implements the guarded four-step UI model, responsive KOA visual system,
   camera-permission gate, local MediaPipe guidance, and in-memory JPEG capture
-  for the selfie and document-photo steps. Steps 1–3 retain both captured
-  `Blob` values and the selected document type; Step 4 remains an honest
-  comparison-pending placeholder and no data is submitted to a server.
+  for the selfie and document-photo steps. Completing Step 3 advances to Step 4
+  and automatically submits both captured `Blob` values and the selected
+  document type to the API for verification.
 - `apps/api` exposes `GET /api/v1/health` and a bounded
   `POST /api/v1/verifications` multipart boundary for server-side image
   validation and CompreFace 1:1 comparison. Health still reports API liveness,
   not aggregate CompreFace readiness.
-- The Angular flow does not submit its captures to that endpoint yet. Browser
-  checks remain capture guidance rather than liveness or identity verification.
+- Step 4 reports the pending, match, no-match, or normalized error state.
+  Browser checks remain capture guidance rather than liveness or identity
+  verification.
 
 FastAPI still provides its framework-generated `/docs` and `/openapi.json`
 routes on the internal API service; the current Nginx configuration proxies
@@ -48,8 +49,8 @@ lighting. Camera availability, browser permission prompts, autoplay policies,
 decoder support, and device performance can still prevent local capture; the
 UI reports these failures and offers a camera restart, but it cannot override
 browser or operating-system controls. Captures are downscaled to a bounded
-in-memory JPEG and are discarded on reload; the Angular flow does not upload
-them yet.
+in-memory JPEG, uploaded only when Step 4 begins, and never persisted by
+Angular; restarting the flow or reloading the page discards them.
 
 ## Requirements
 
@@ -107,40 +108,52 @@ The dependency lockfiles are `apps/web/package-lock.json` and `apps/api/uv.lock`
 
 ## Docker Compose
 
-Copy `.env.example` to `.env`, set a unique, non-default
-`COMPREFACE_POSTGRES_PASSWORD`, and add the VERIFY service
-`COMPREFACE_API_KEY`. Compose rejects either missing or blank secret.
-Then run:
+For a first-time CompreFace installation, copy the environment template and
+set a unique, non-default `COMPREFACE_POSTGRES_PASSWORD`. Leave
+`COMPREFACE_API_KEY` blank until CompreFace generates it:
 
 ```powershell
-docker compose up --build
+Copy-Item .env.example .env
+# Edit .env and set COMPREFACE_POSTGRES_PASSWORD before continuing.
+docker compose --profile setup up -d --wait --wait-timeout 180 compreface-fe
 ```
 
-The application is available at `http://localhost:8080` by default. Nginx proxies `/api/` to the internal FastAPI service, so the health endpoint is:
-
-```text
-http://localhost:8080/api/v1/health
-```
-
-Only the web gateway is publicly bound. The CompreFace setup UI is disabled by
-default. Start it explicitly for local provisioning:
-
-```powershell
-docker compose --profile setup up -d compreface-fe
-```
-
-The setup UI is then available only on the loopback interface at
-`http://127.0.0.1:18000`. Create the CompreFace application and VERIFY service,
-place the generated key in `COMPREFACE_API_KEY` locally, and stop the setup UI
-when provisioning is complete:
+The opt-in setup UI is available only on the loopback interface at
+`http://127.0.0.1:18000`. Create the first account, create an application, add
+a `VERIFICATION` service, and paste its generated key into
+`COMPREFACE_API_KEY` in `.env`. Then stop the setup UI and start the full stack:
 
 ```powershell
 docker compose --profile setup stop compreface-fe
+docker compose up -d --build --wait --wait-timeout 180
 ```
 
-The API settings load without a key, preserving the liveness contract for
-direct development; verification then returns a normalized configuration
-error. Compose requires the key before starting the integrated stack.
+The application is available at `http://localhost:8080` by default. Nginx
+proxies `/api/` to the internal FastAPI service, so the API liveness endpoint
+is `http://localhost:8080/api/v1/health`.
+
+An empty or missing `COMPREFACE_API_KEY` deliberately permits Compose
+rendering, first-time provisioning, teardown, and API liveness. It does
+**not** make biometric verification available: a verification attempt returns
+the normalized `compreface_unconfigured` dependency error until the generated
+`VERIFICATION` service key is configured. Only the web gateway is publicly
+bound; FastAPI and the default CompreFace services remain private, and the
+setup UI remains opt-in and loopback-only.
+
+Use the following direct teardown command to remove project containers and
+networks while preserving the CompreFace PostgreSQL volume:
+
+```powershell
+docker compose --profile setup down --timeout 60 --remove-orphans
+```
+
+The reset command below is **destructive**. It permanently deletes the
+Compose-managed PostgreSQL volume, including CompreFace accounts, applications,
+services, and API keys. Run it only when a full reprovision is intentional:
+
+```powershell
+docker compose --profile setup down --timeout 60 --volumes --remove-orphans
+```
 
 `.env.example` lists the verification request/file limits, dimensions, quality
 thresholds, detector confidence, phase timeouts, end-to-end CompreFace

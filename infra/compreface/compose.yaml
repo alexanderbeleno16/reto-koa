@@ -4,6 +4,8 @@ volumes:
 networks:
   compreface-internal:
     internal: true
+  compreface-setup-edge:
+    internal: false
 
 services:
   compreface-postgres-db:
@@ -81,6 +83,7 @@ services:
       PROXY_CONNECT_TIMEOUT: 10000ms
     networks:
       - compreface-internal
+      - compreface-setup-edge
 
   compreface-core:
     image: exadel/compreface-core:1.2.0@sha256:c9c70f0f270b1767bdf59d8e549f00f7d8f06e29315ac2ff624e276dcf37385b

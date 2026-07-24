@@ -11,7 +11,9 @@ description: Design, implement, test, or security-review the server-side biometr
 2. State the current truth before changing it:
    - Browser MediaPipe, lighting, and sharpness checks are capture guidance.
    - They are not liveness detection or identity verification.
-   - CompreFace is not integrated with the API yet.
+   - FastAPI integrates with CompreFace through `HttpxCompreFaceAdapter`.
+   - A missing or blank `COMPREFACE_API_KEY` yields the typed
+     `compreface_unconfigured` outcome only when verification is attempted.
 3. Define acceptance outcomes and privacy behavior before adding vendor code.
 
 ## Validate images on the server

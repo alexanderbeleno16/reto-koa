@@ -17,6 +17,20 @@ Constraints for the implementation:
 
 No Angular or FastAPI application was scaffolded during this gate.
 
+## Current repository integration
+
+The statement above records the historical spike boundary. The repository now
+integrates the verified dependency:
+
+- Angular automatically submits the in-memory selfie, document image, and
+  selected document type when Step 4 begins.
+- FastAPI validates the images and calls CompreFace through
+  `HttpxCompreFaceAdapter`.
+- A missing or blank `COMPREFACE_API_KEY` preserves API liveness but yields the
+  typed `compreface_unconfigured` outcome when verification is attempted.
+- Browser MediaPipe, lighting, and sharpness checks remain capture guidance,
+  not liveness detection or identity verification.
+
 ## Toolchain gate
 
 The repository was initialized on `main` with no commit.
@@ -171,7 +185,9 @@ Provisioning used the official CompreFace UI only:
 1. Open `/sign-up` and create a temporary local account.
 2. Disable optional anonymous statistics before submitting.
 3. In the first-run wizard, enter an application name and select **Next**.
-4. Enter a service name, select service type **VERIFY**, and select **Create Service**.
+4. Enter a service name, select service type **VERIFICATION** as named in the
+   [official v1.2.0 UI documentation](https://github.com/exadel-inc/CompreFace/blob/v1.2.0/docs/Face-services-and-plugins.md#face-verification),
+   and select **Create Service**.
 5. Open **Dashboard** for that service and copy the generated API key.
 6. Store the key only in backend runtime configuration.
 
@@ -179,7 +195,12 @@ The successful smoke request used application `reto-koa-spike-private` and servi
 
 The extracted official `.env` contains development-only PostgreSQL credentials. Those authenticate the bundled database; they are **not** a CompreFace service API key. Replace them for the integrated stack.
 
-For the challenge, put the generated service key in an uncommitted backend environment value such as `COMPREFACE_API_KEY`. The future FastAPI integration will read it at runtime and send it as `x-api-key`; the current scaffold does not consume it, and Angular must never receive it. Use an orchestrator secret or secret manager outside the challenge.
+Put the generated service key in the uncommitted backend
+`COMPREFACE_API_KEY` environment value. FastAPI reads it at runtime and
+`HttpxCompreFaceAdapter` sends it as `x-api-key`; Angular must never receive
+it. A missing or blank value is accepted for provisioning and API liveness,
+but a verification attempt returns the typed `compreface_unconfigured`
+outcome. Use an orchestrator secret or secret manager outside the challenge.
 
 ## Real synthetic verification
 
@@ -294,14 +315,24 @@ The named PostgreSQL volume and all five official images were retained.
 
 ## Integration contract
 
+This section reflects the current repository contract; the measurements and
+reproduction steps above remain the historical spike evidence.
+
 - Expose only the project gateway/Nginx as a public runtime port, using a configurable mapping such as `${APP_PORT}:80`.
-- Keep CompreFace admin, API, core, and PostgreSQL un-published on an internal Docker network. The future FastAPI adapter will use that internal network after its integration contract is implemented.
+- Keep CompreFace admin, API, core, and PostgreSQL un-published on an internal Docker network. FastAPI uses that internal network through `HttpxCompreFaceAdapter`.
 - The final scaffold retains `127.0.0.1:18000` only as an approved, loopback-only `setup` profile exception for initial UI provisioning. The default profile neither starts nor publishes the setup UI.
-- Add healthchecks and gate application readiness on the full CompreFace dependency, not only its login page.
-- Use a bounded backend dependency timeout; start with 15 seconds after readiness and tune from measurements.
-- Do not automatically retry biometric POSTs. On timeout/unhealthy dependency, return a typed degraded result such as `SYSTEM_ERROR`/`DEPENDENCY_UNAVAILABLE`; preserve the wizard state and offer an explicit user retry.
+- Keep API liveness and core health distinct from aggregate CompreFace
+  readiness; add a separate bounded readiness contract before claiming the
+  complete biometric dependency is ready.
+- Preserve the adapter's bounded connect, read, write, pool, and total-deadline
+  timeouts, and tune them only from measured evidence.
+- Do not automatically retry biometric POSTs. The adapter returns typed
+  unconfigured, unavailable, authentication, and invalid-response outcomes;
+  Angular preserves the captured state and offers an explicit retry only for
+  retryable failures.
 - Log only correlation ID, dependency latency, HTTP status, and normalized outcome. Never log images, API keys, embeddings, or raw CompreFace responses.
-- Replace the release's unbounded `restart: always` with a bounded policy such as `restart: on-failure:3` for the challenge stack.
+- Preserve the root stack's bounded `restart: "on-failure:3"` policy instead
+  of the release's unbounded `restart: always`.
 
 ## Models and licensing
 
