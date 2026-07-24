@@ -18,6 +18,22 @@ export interface VerificationState {
   readonly documentPhotoCaptured: boolean;
 }
 
+export type VerificationRequestState =
+  | { readonly status: 'idle' }
+  | { readonly status: 'pending' }
+  | {
+      readonly status: 'match' | 'no-match';
+      readonly similarity: number;
+      readonly threshold: number;
+      readonly documentType: DocumentType;
+    }
+  | {
+      readonly status: 'error';
+      readonly code: string;
+      readonly message: string;
+      readonly retryable: boolean;
+    };
+
 export type VerificationAction =
   | { readonly type: 'selfie-completed' }
   | {

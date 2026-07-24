@@ -1,12 +1,20 @@
 import { By } from '@angular/platform-browser';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Observable, Subject } from 'rxjs';
 import {
   CAMERA_NAVIGATOR,
   CameraNavigator,
   CameraPermissionService,
 } from '../camera/permission/camera-permission.service';
 import { deferred } from '../camera/testing/capture-test-helpers';
+import { VerificationApiClient } from '../data-access/verification-api.client';
+import {
+  VerificationApiError,
+  VerificationResult,
+  VerificationSubmission,
+} from '../data-access/verification-api.models';
 import { DocumentCaptureComponent } from '../document/document-capture/document-capture.component';
+import { DocumentType } from '../document/document.models';
 import { SelfieCaptureComponent } from '../selfie/selfie-capture/selfie-capture.component';
 import { VerificationPageComponent } from './verification-page.component';
 
@@ -17,6 +25,18 @@ interface TestPermissionStatus {
     removeEventListener(type: 'change', listener: EventListener): void;
   };
   setState(state: PermissionState): void;
+}
+
+class TestVerificationApiClient {
+  readonly requests: VerificationSubmission[] = [];
+  readonly responses: Subject<VerificationResult>[] = [];
+
+  verify(submission: VerificationSubmission): Observable<VerificationResult> {
+    this.requests.push(submission);
+    const response = new Subject<VerificationResult>();
+    this.responses.push(response);
+    return response.asObservable();
+  }
 }
 
 function createPermissionStatus(initialState: PermissionState): TestPermissionStatus {
@@ -74,8 +94,10 @@ function createNavigator(
 describe('VerificationPageComponent', () => {
   let pause: ReturnType<typeof vi.spyOn>;
   let play: ReturnType<typeof vi.spyOn>;
+  let verificationClient: TestVerificationApiClient;
 
   beforeEach(() => {
+    verificationClient = new TestVerificationApiClient();
     pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
     play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
   });
@@ -89,7 +111,10 @@ describe('VerificationPageComponent', () => {
   async function render(cameraNavigator: CameraNavigator) {
     await TestBed.configureTestingModule({
       imports: [VerificationPageComponent],
-      providers: [{ provide: CAMERA_NAVIGATOR, useValue: cameraNavigator }],
+      providers: [
+        { provide: CAMERA_NAVIGATOR, useValue: cameraNavigator },
+        { provide: VerificationApiClient, useValue: verificationClient },
+      ],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(VerificationPageComponent);
@@ -148,7 +173,10 @@ describe('VerificationPageComponent', () => {
     };
     await TestBed.configureTestingModule({
       imports: [VerificationPageComponent],
-      providers: [{ provide: CAMERA_NAVIGATOR, useValue: cameraNavigator }],
+      providers: [
+        { provide: CAMERA_NAVIGATOR, useValue: cameraNavigator },
+        { provide: VerificationApiClient, useValue: verificationClient },
+      ],
     }).compileComponents();
     const fixture = TestBed.createComponent(VerificationPageComponent);
 
@@ -413,7 +441,7 @@ describe('VerificationPageComponent', () => {
     );
   });
 
-  it('retains the document Blob, completes Step 3, releases camera, and shows an honest result placeholder', async () => {
+  it('submits retained captures once, focuses Step 4, and renders the backend result', async () => {
     const acquired = createStream();
     const fixture = await render(
       createNavigator(createPermissionStatus('granted'), {
@@ -437,8 +465,9 @@ describe('VerificationPageComponent', () => {
     expect(fixture.componentInstance.selectedDocumentType()).not.toBeNull();
     expect(acquired.track.stop).toHaveBeenCalledOnce();
     expect(fixture.nativeElement.textContent).toContain('Paso 4 de 4');
-    expect(fixture.nativeElement.textContent).toContain('Comparación pendiente');
-    expect(fixture.nativeElement.textContent).not.toMatch(/\d+%/);
+    expect(fixture.nativeElement.textContent).toContain('Comparando las imágenes');
+    expect(verificationClient.requests).toHaveLength(1);
+    expect(verificationClient.requests[0].document).toBe(documentBlob);
     expect(
       Array.from(
         fixture.nativeElement.querySelectorAll('[data-step]') as NodeListOf<HTMLElement>,
@@ -448,6 +477,84 @@ describe('VerificationPageComponent', () => {
     expect(fixture.nativeElement.querySelector('#privacy-information')).not.toBeNull();
     expect(document.activeElement).toBe(
       fixture.nativeElement.querySelector('[data-step-workspace="result"]'),
+    );
+
+    verificationClient.responses[0].next({
+      outcome: 'match',
+      similarity: 0.91,
+      threshold: 0.8,
+      documentType: DocumentType.Carne,
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Coincidencia encontrada');
+    expect(fixture.nativeElement.textContent).toContain('91 %');
+    expect(fixture.nativeElement.textContent).toContain('80 %');
+  });
+
+  it('wires explicit retry to the retained captures without recapturing', async () => {
+    const acquired = createStream();
+    const fixture = await render(
+      createNavigator(createPermissionStatus('granted'), {
+        getUserMedia: vi.fn().mockResolvedValue(acquired.stream),
+      }),
+    );
+    await reachDocumentPhotoStep(fixture, 'cedula');
+    const documentBlob = new Blob(['document'], { type: 'image/jpeg' });
+
+    fixture.componentInstance.completeDocument(documentBlob);
+    fixture.detectChanges();
+    verificationClient.responses[0].error(
+      new VerificationApiError('DEPENDENCY_UNAVAILABLE', 'Unavailable', true),
+    );
+    fixture.detectChanges();
+
+    (fixture.nativeElement.querySelector('[data-retry-verification]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(verificationClient.requests).toHaveLength(2);
+    expect(verificationClient.requests[1].selfie).toBe(
+      fixture.componentInstance.flow.capturedSelfie(),
+    );
+    expect(verificationClient.requests[1].document).toBe(documentBlob);
+    expect(fixture.nativeElement.textContent).toContain('Comparando las imágenes');
+    expect(document.activeElement).toBe(
+      fixture.nativeElement.querySelector('[data-verification-state="pending"]'),
+    );
+  });
+
+  it('restarts a non-retryable result and restores the selfie camera gate focus', async () => {
+    const acquired = createStream();
+    const fixture = await render(
+      createNavigator(createPermissionStatus('granted'), {
+        getUserMedia: vi.fn().mockResolvedValue(acquired.stream),
+      }),
+    );
+    await reachDocumentPhotoStep(fixture);
+    vi.spyOn(
+      fixture.componentInstance.cameraPermission,
+      'reacquireCameraIfPermissionGranted',
+    ).mockResolvedValue(undefined);
+
+    fixture.componentInstance.completeDocument(new Blob(['document'], { type: 'image/jpeg' }));
+    fixture.detectChanges();
+    verificationClient.responses[0].error(
+      new VerificationApiError('INVALID_IMAGE', 'Invalid', false),
+    );
+    fixture.detectChanges();
+
+    (
+      fixture.nativeElement.querySelector('[data-restart-verification]') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.currentStep()).toBe('selfie');
+    expect(fixture.componentInstance.flow.capturedSelfie()).toBeNull();
+    expect(fixture.componentInstance.flow.capturedDocument()).toBeNull();
+    expect(document.activeElement).toBe(
+      fixture.nativeElement.querySelector('[role="dialog"] button'),
     );
   });
 

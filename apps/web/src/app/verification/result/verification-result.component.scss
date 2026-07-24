@@ -1,0 +1,139 @@
+:host {
+  display: block;
+  width: min(100%, 42rem);
+  margin: 0 auto;
+}
+
+.result-card {
+  padding: clamp(1.5rem, 5vw, 2.5rem);
+  border: 1px solid var(--koa-border);
+  border-radius: 1.25rem;
+  background: var(--koa-white);
+  box-shadow: 0 1rem 2.5rem rgba(5, 0, 89, 0.1);
+  text-align: center;
+
+  &:focus {
+    outline: 3px solid var(--koa-blue);
+    outline-offset: 3px;
+  }
+
+  h2 {
+    margin: 1rem 0 0;
+    color: var(--koa-navy);
+    font-size: clamp(1.5rem, 5vw, 2rem);
+    line-height: 1.2;
+  }
+
+  > p:not(.result-card__score, .result-card__note) {
+    margin: 0.75rem auto 0;
+    max-width: 34rem;
+    line-height: 1.55;
+  }
+}
+
+.result-card__outcome-icon {
+  display: grid;
+  width: 5rem;
+  height: 5rem;
+  margin: 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--koa-pale-mint);
+  color: var(--koa-success);
+  font-size: 3.5rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.result-card--no-match .result-card__outcome-icon,
+.result-card--error .result-card__outcome-icon {
+  background: var(--koa-error-surface);
+  color: var(--koa-error);
+}
+
+.result-card__spinner {
+  display: block;
+  width: 3.75rem;
+  height: 3.75rem;
+  margin: 0 auto;
+  border: 0.35rem solid var(--koa-border);
+  border-top-color: var(--koa-blue);
+  border-radius: 50%;
+  animation: result-spin 900ms linear infinite;
+}
+
+.result-card__score {
+  margin: 1rem 0 0;
+  color: var(--koa-navy);
+  font-size: clamp(2.75rem, 10vw, 4.5rem);
+  font-weight: 900;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.result-card__details {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1.5rem 0 0;
+
+  div {
+    padding: 0.9rem 1rem;
+    border-radius: 0.75rem;
+    background: var(--koa-pale-mint);
+  }
+
+  dt {
+    color: var(--koa-muted);
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+
+  dd {
+    margin: 0.25rem 0 0;
+    color: var(--koa-navy);
+    font-weight: 800;
+  }
+}
+
+.result-card__note {
+  margin: 1.25rem auto 0;
+  max-width: 36rem;
+  color: var(--koa-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.result-card__action {
+  min-height: 3.25rem;
+  margin-top: 1.5rem;
+  padding: 0.75rem 1.5rem;
+  border: 0;
+  border-radius: 0.65rem;
+  background: var(--koa-mint);
+  color: var(--koa-navy);
+  font-weight: 800;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid var(--koa-blue);
+    outline-offset: 3px;
+  }
+}
+
+@keyframes result-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (min-width: 40rem) {
+  .result-card__details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .result-card__spinner {
+    animation: none;
+  }
+}

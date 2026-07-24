@@ -155,12 +155,15 @@
       >
         <div class="workspace__heading">
           <p class="workspace__eyebrow">{{ progressText() }}</p>
-          <h1 id="result-title">Comparación pendiente</h1>
-          <p>
-            La selfie y la foto del documento están listas. La comparación de identidad se realizará
-            cuando el backend de verificación esté disponible.
-          </p>
+          <h1 id="result-title">Resultado de la verificación</h1>
+          <p>Consulta el resultado de la comparación entre las dos imágenes.</p>
         </div>
+
+        <app-verification-result
+          [state]="verificationResult()"
+          (retry)="retryVerification()"
+          (restart)="restartVerification()"
+        />
 
         <section
           id="privacy-information"

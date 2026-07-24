@@ -1,0 +1,81 @@
+@if (presentation(); as view) {
+  @switch (view.kind) {
+    @case ('pending') {
+      <section
+        #pendingRegion
+        class="result-card result-card--pending"
+        data-verification-state="pending"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        aria-labelledby="verification-pending-title"
+        tabindex="-1"
+      >
+        <span class="result-card__spinner" aria-hidden="true"></span>
+        <h2 id="verification-pending-title">Comparando las imágenes</h2>
+        <p>Espera mientras verificamos la selfie y la foto del documento.</p>
+      </section>
+    }
+    @case ('outcome') {
+      <section
+        class="result-card"
+        [class.result-card--match]="view.status === 'match'"
+        [class.result-card--no-match]="view.status === 'no-match'"
+        [attr.data-verification-state]="view.status"
+        aria-live="polite"
+        aria-atomic="true"
+        aria-labelledby="verification-outcome-title"
+      >
+        <span class="result-card__outcome-icon" aria-hidden="true">{{ view.icon }}</span>
+        <h2 id="verification-outcome-title">{{ view.title }}</h2>
+        <p class="result-card__score">{{ formatPercentage(view.similarity) }}</p>
+        <dl class="result-card__details">
+          <div>
+            <dt>Tipo de documento</dt>
+            <dd>{{ documentTypeLabel(view.documentType) }}</dd>
+          </div>
+          <div>
+            <dt>Umbral configurado para esta comparación</dt>
+            <dd>{{ formatPercentage(view.threshold) }}</dd>
+          </div>
+        </dl>
+        <p class="result-card__note">
+          El porcentaje de similitud es una señal de comparación y no constituye una prueba absoluta
+          de identidad.
+        </p>
+      </section>
+    }
+    @case ('error') {
+      <section
+        class="result-card result-card--error"
+        data-verification-state="error"
+        role="alert"
+        aria-atomic="true"
+        aria-labelledby="verification-error-title"
+      >
+        <span class="result-card__outcome-icon" aria-hidden="true">!</span>
+        <h2 id="verification-error-title">No se pudo completar la verificación</h2>
+        <p>{{ view.message }}</p>
+        @if (view.retryable) {
+          <button
+            type="button"
+            class="result-card__action"
+            data-retry-verification
+            (click)="retry.emit()"
+          >
+            Reintentar verificación
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="result-card__action"
+            data-restart-verification
+            (click)="restart.emit()"
+          >
+            Reiniciar verificación
+          </button>
+        }
+      </section>
+    }
+  }
+}

@@ -14,6 +14,7 @@ import { CameraPermissionDialogComponent } from '../camera/permission/camera-per
 import { DocumentCaptureComponent } from '../document/document-capture/document-capture.component';
 import { DocumentTypeSelectionComponent } from '../document/document-type-selection/document-type-selection.component';
 import { DocumentType } from '../document/document.models';
+import { VerificationResultComponent } from '../result/verification-result.component';
 import { SelfieCaptureComponent } from '../selfie/selfie-capture/selfie-capture.component';
 import { VerificationFlowFacade } from '../flow/verification-flow.facade';
 import { VerificationStepperComponent } from './verification-stepper/verification-stepper.component';
@@ -25,6 +26,7 @@ import { VerificationStepperComponent } from './verification-stepper/verificatio
     DocumentCaptureComponent,
     DocumentTypeSelectionComponent,
     SelfieCaptureComponent,
+    VerificationResultComponent,
     VerificationStepperComponent,
   ],
   providers: [VerificationFlowFacade],
@@ -39,6 +41,7 @@ export class VerificationPageComponent implements OnInit, OnDestroy {
   readonly currentStep = this.flow.currentStep;
   readonly selectedDocumentType = this.flow.selectedDocumentType;
   readonly selectedDocumentTypeLabel = this.flow.selectedDocumentTypeLabel;
+  readonly verificationResult = this.flow.verificationResult;
   readonly progressText = this.flow.progressText;
   private readonly cameraWorkspace = viewChild<ElementRef<HTMLElement>>('cameraWorkspace');
   private readonly activeStepWorkspace = viewChild<ElementRef<HTMLElement>>('activeStepWorkspace');
@@ -83,8 +86,13 @@ export class VerificationPageComponent implements OnInit, OnDestroy {
     if (currentStep === 'document-photo') {
       void this.cameraPermission.reacquireCameraIfPermissionGranted('environment');
     }
-    if (currentStep !== 'selfie' && !this.cameraGateRequired()) {
-      queueMicrotask(() => this.activeStepWorkspace()?.nativeElement.focus());
+    if (!this.cameraGateRequired()) {
+      queueMicrotask(() =>
+        (currentStep === 'selfie'
+          ? this.cameraWorkspace()
+          : this.activeStepWorkspace()
+        )?.nativeElement.focus(),
+      );
     }
   });
 
@@ -121,6 +129,16 @@ export class VerificationPageComponent implements OnInit, OnDestroy {
     if (this.flow.completeDocument(blob)) {
       this.cameraPermission.releaseCamera();
     }
+  }
+
+  retryVerification(): void {
+    this.flow.retryVerification();
+  }
+
+  restartVerification(): void {
+    this.cameraPermission.releaseCamera();
+    this.flow.restartVerification();
+    void this.cameraPermission.reacquireCameraIfPermissionGranted('user');
   }
 
   ngOnDestroy(): void {
