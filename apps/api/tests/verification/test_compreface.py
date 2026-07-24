@@ -8,6 +8,7 @@ from app.verification.compreface import HttpxCompreFaceAdapter
 from app.verification.models import (
     DependencyUnavailableError,
     InvalidDependencyResponseError,
+    InvalidImageError,
     ValidatedImage,
 )
 from app.verification.settings import VerificationSettings
@@ -167,6 +168,71 @@ async def test_maps_unavailable_statuses_without_retry(status: int) -> None:
     assert calls == 1
 
 
+async def test_maps_exact_vendor_no_face_code_without_exposing_vendor_message() -> None:
+    vendor_message = "SENSITIVE_VENDOR_DIAGNOSTIC"
+    transport = httpx.MockTransport(
+        lambda _request: httpx.Response(
+            400,
+            headers={"content-type": "application/json"},
+            stream=SlowByteStream(
+                [json.dumps({"code": 28, "message": vendor_message}).encode()]
+            ),
+        )
+    )
+
+    with pytest.raises(InvalidImageError) as captured:
+        await HttpxCompreFaceAdapter(settings(), transport=transport).verify(
+            SELFIE, DOCUMENT
+        )
+
+    assert captured.value.code == "face_not_detected"
+    assert captured.value.message == (
+        "No se detectó un rostro utilizable en una o ambas imágenes. "
+        "Reinicia la verificación y vuelve a capturarlas."
+    )
+    assert captured.value.retryable is False
+    assert vendor_message not in str(captured.value)
+    assert vendor_message not in captured.value.message
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        json.dumps({"code": True, "message": "SENSITIVE_VENDOR_DIAGNOSTIC"}).encode(),
+        json.dumps({"code": "28", "message": "SENSITIVE_VENDOR_DIAGNOSTIC"}).encode(),
+        json.dumps(
+            {
+                "error": {"code": 28},
+                "message": "SENSITIVE_VENDOR_DIAGNOSTIC",
+            }
+        ).encode(),
+        json.dumps({"code": 29, "message": "SENSITIVE_VENDOR_DIAGNOSTIC"}).encode(),
+        b'{"code":',
+    ],
+)
+async def test_keeps_unknown_or_malformed_vendor_bad_request_generic(
+    payload: bytes,
+) -> None:
+    vendor_message = "SENSITIVE_VENDOR_DIAGNOSTIC"
+    transport = httpx.MockTransport(
+        lambda _request: httpx.Response(
+            400,
+            headers={"content-type": "application/json"},
+            stream=SlowByteStream([payload]),
+        )
+    )
+
+    with pytest.raises(InvalidDependencyResponseError) as captured:
+        await HttpxCompreFaceAdapter(settings(), transport=transport).verify(
+            SELFIE, DOCUMENT
+        )
+
+    assert captured.value.code == "invalid_compreface_response"
+    assert captured.value.retryable is False
+    assert vendor_message not in str(captured.value)
+    assert vendor_message not in captured.value.message
+
+
 @pytest.mark.parametrize(
     "payload",
     [
@@ -223,12 +289,15 @@ async def test_total_deadline_bounds_a_slow_drip_response_without_retry() -> Non
     assert stream.closed is True
 
 
-async def test_rejects_oversized_streaming_response_without_buffering_the_rest() -> None:
+@pytest.mark.parametrize("status", [200, 400])
+async def test_rejects_oversized_streaming_response_without_buffering_the_rest(
+    status: int,
+) -> None:
     stream = SlowByteStream([b"1234", b"5", b"unread"])
     adapter = HttpxCompreFaceAdapter(
         settings(COMPREFACE_MAX_RESPONSE_BYTES=4),
         transport=httpx.MockTransport(
-            lambda _request: httpx.Response(200, stream=stream)
+            lambda _request: httpx.Response(status, stream=stream)
         ),
     )
 
@@ -241,15 +310,17 @@ async def test_rejects_oversized_streaming_response_without_buffering_the_rest()
 
 
 @pytest.mark.parametrize("content_encoding", ["gzip", "deflate", "br", "gzip, br"])
+@pytest.mark.parametrize("status", [200, 400])
 async def test_rejects_encoded_responses_before_reading_or_decoding(
     content_encoding: str,
+    status: int,
 ) -> None:
     stream = SlowByteStream([b"not-a-valid-encoded-payload"])
     adapter = HttpxCompreFaceAdapter(
         settings(),
         transport=httpx.MockTransport(
             lambda _request: httpx.Response(
-                200,
+                status,
                 headers={"content-encoding": content_encoding},
                 stream=stream,
             )

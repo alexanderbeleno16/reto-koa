@@ -2,7 +2,7 @@ import asyncio
 import json
 import math
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Never
 
 import httpx
 
@@ -10,6 +10,7 @@ from .models import (
     DependencyUnavailableError,
     FaceComparison,
     InvalidDependencyResponseError,
+    InvalidImageError,
     ValidatedImage,
 )
 from .settings import VerificationSettings
@@ -79,6 +80,12 @@ class HttpxCompreFaceAdapter:
                             ),
                         },
                     ) as response:
+                        if response.status_code == 400:
+                            _validate_content_encoding(response)
+                            response_content = await _read_bounded_response(
+                                response, self.settings.max_response_bytes
+                            )
+                            _raise_for_bad_request(response_content)
                         _raise_for_status(response)
                         _validate_content_encoding(response)
                         response_content = await _read_bounded_response(
@@ -109,6 +116,23 @@ def _safe_filename(stem: str, media_type: str) -> str:
     return f"{stem}.{extension}"
 
 
+def _raise_for_bad_request(response_content: bytes) -> Never:
+    try:
+        payload = json.loads(response_content)
+    except (UnicodeDecodeError, ValueError):
+        raise _invalid_status_response() from None
+    if not isinstance(payload, Mapping):
+        raise _invalid_status_response()
+    code = payload.get("code")
+    if isinstance(code, bool) or not isinstance(code, int) or code != 28:
+        raise _invalid_status_response()
+    raise InvalidImageError(
+        "face_not_detected",
+        "No se detectó un rostro utilizable en una o ambas imágenes. "
+        "Reinicia la verificación y vuelve a capturarlas.",
+    )
+
+
 def _raise_for_status(response: httpx.Response) -> None:
     if response.status_code in {401, 403}:
         raise DependencyUnavailableError(
@@ -122,10 +146,7 @@ def _raise_for_status(response: httpx.Response) -> None:
             retryable=True,
         )
     if not response.is_success:
-        raise InvalidDependencyResponseError(
-            "invalid_compreface_response",
-            "El servicio de verificación devolvió una respuesta inválida.",
-        )
+        raise _invalid_status_response()
 
 
 async def _read_bounded_response(response: httpx.Response, max_bytes: int) -> bytes:
@@ -191,4 +212,11 @@ def _invalid_response() -> InvalidDependencyResponseError:
         "invalid_compreface_response",
         "El servicio de verificación devolvió una respuesta inválida.",
         retryable=True,
+    )
+
+
+def _invalid_status_response() -> InvalidDependencyResponseError:
+    return InvalidDependencyResponseError(
+        "invalid_compreface_response",
+        "El servicio de verificación devolvió una respuesta inválida.",
     )

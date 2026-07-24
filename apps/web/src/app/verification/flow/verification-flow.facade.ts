@@ -176,8 +176,7 @@ export class VerificationFlowFacade implements OnDestroy {
     this.verificationRequestState.set({
       status: 'error',
       code: verificationError.code,
-      message:
-        'No pudimos completar la verificación. Puedes intentar nuevamente con estas imágenes o reiniciar para capturarlas de nuevo.',
+      message: verificationError.message,
       retryable: verificationError.retryable,
     });
   }

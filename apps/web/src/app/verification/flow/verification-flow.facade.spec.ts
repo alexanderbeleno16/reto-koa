@@ -161,8 +161,19 @@ describe('VerificationFlowFacade', () => {
   it('explicitly retries a non-retryable error with retained Blobs and blocks duplicate submit', () => {
     const selfie = enterDocumentStep();
     const document = new Blob(['document'], { type: 'image/png' });
+    const normalizedMessage =
+      'No se detectó un rostro utilizable en una o ambas imágenes. Reinicia la verificación y vuelve a capturarlas.';
     facade.completeDocument(document);
-    client.responses[0].error(new VerificationApiError('INVALID_IMAGE', 'Invalid', false));
+    client.responses[0].error(
+      new VerificationApiError('face_not_detected', normalizedMessage, false),
+    );
+
+    expect(facade.verificationResult()).toMatchObject({
+      status: 'error',
+      code: 'face_not_detected',
+      message: normalizedMessage,
+      retryable: false,
+    });
 
     expect(facade.retryVerification()).toBe(true);
     expect(client.requests).toHaveLength(2);
@@ -177,6 +188,23 @@ describe('VerificationFlowFacade', () => {
 
     expect(facade.retryVerification()).toBe(false);
     expect(client.requests).toHaveLength(2);
+  });
+
+  it('uses the controlled fallback for unexpected client errors', () => {
+    enterDocumentStep();
+    facade.completeDocument(new Blob(['document'], { type: 'image/jpeg' }));
+
+    client.responses[0].error(new Error('SENSITIVE_UNEXPECTED_ERROR'));
+
+    expect(facade.verificationResult()).toEqual({
+      status: 'error',
+      code: 'UNEXPECTED_ERROR',
+      message: 'No se pudo completar la verificación.',
+      retryable: false,
+    });
+    expect(facade.verificationResult()).not.toMatchObject({
+      message: 'SENSITIVE_UNEXPECTED_ERROR',
+    });
   });
 
   it('restart clears the journey and retained captures', () => {
