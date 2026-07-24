@@ -157,6 +157,24 @@ describe('CameraPermissionService', () => {
     expect(getUserMedia).not.toHaveBeenCalled();
   });
 
+  it.each(['prompt', 'denied'] as const)(
+    'does not reacquire while the observed browser permission is %s',
+    async (permissionState) => {
+      const getUserMedia = vi.fn();
+      const service = setup(
+        createNavigator({
+          permissionStatus: createPermissionStatus(permissionState),
+          getUserMedia,
+        }),
+      );
+      await service.initialize();
+
+      await service.reacquireCameraIfPermissionGranted('environment');
+
+      expect(getUserMedia).not.toHaveBeenCalled();
+    },
+  );
+
   it('warns and keeps an explicit user request available when permission query fails', async () => {
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const service = setup(createNavigator({ queryError: new Error('Permissions unavailable') }));
@@ -174,6 +192,7 @@ describe('CameraPermissionService', () => {
 
     await service.initialize();
     await service.enableCamera();
+    await service.reacquireCameraIfPermissionGranted('environment');
 
     expect(service.canRequestCamera()).toBe(false);
     expect(service.errorMessage()).toContain('HTTPS');
@@ -191,10 +210,14 @@ describe('CameraPermissionService', () => {
     expect(getUserMedia).not.toHaveBeenCalled();
   });
 
-  it('returns one in-flight request and ignores granted permission changes until acquisition completes', async () => {
-    const request = deferred<MediaStream>();
+  it('records granted browser permission and deduplicates reacquisition after release', async () => {
+    const initialRequest = deferred<MediaStream>();
+    const reacquisition = deferred<MediaStream>();
     const status = createPermissionStatus('prompt');
-    const getUserMedia = vi.fn().mockReturnValue(request.promise);
+    const getUserMedia = vi
+      .fn()
+      .mockReturnValueOnce(initialRequest.promise)
+      .mockReturnValueOnce(reacquisition.promise);
     const service = setup(createNavigator({ permissionStatus: status, getUserMedia }));
     await service.initialize();
 
@@ -207,11 +230,33 @@ describe('CameraPermissionService', () => {
     expect(service.permissionState()).toBe('requesting');
 
     const acquired = createStream();
-    request.resolve(acquired.stream);
+    initialRequest.resolve(acquired.stream);
     await firstRequest;
 
     expect(service.permissionState()).toBe('granted');
     expect(service.stream()).toBe(acquired.stream);
+
+    service.releaseCamera();
+    const rearRequest = service.reacquireCameraIfPermissionGranted('environment');
+    await service.reacquireCameraIfPermissionGranted('environment');
+
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    expect(getUserMedia).toHaveBeenNthCalledWith(2, {
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+      },
+      audio: false,
+    });
+    expect(service.permissionState()).toBe('requesting');
+
+    const reacquired = createStream();
+    reacquisition.resolve(reacquired.stream);
+    await rearRequest;
+
+    expect(service.permissionState()).toBe('granted');
+    expect(service.stream()).toBe(reacquired.stream);
   });
 
   it('times out a bounded request, recovers the action, and stops a late stream', async () => {
@@ -268,37 +313,44 @@ describe('CameraPermissionService', () => {
     expect(service.stream()).toBe(recovered.stream);
   });
 
-  it('logs unexpected acquisition failures without exposing implementation details', async () => {
+  it('does not reacquire after an unexpected acquisition failure', async () => {
     const unexpected = new Error('hardware driver exploded');
     const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const getUserMedia = vi.fn().mockRejectedValue(unexpected);
     const service = setup(
       createNavigator({
-        getUserMedia: vi.fn().mockRejectedValue(unexpected),
+        permissionStatus: createPermissionStatus('granted'),
+        getUserMedia,
       }),
     );
     await service.initialize();
 
     await service.enableCamera();
+    await service.reacquireCameraIfPermissionGranted('environment');
 
     expect(errorLog).toHaveBeenCalledWith('Unexpected camera acquisition failure.', unexpected);
     expect(service.errorMessage()).toContain('No se pudo iniciar');
+    expect(getUserMedia).toHaveBeenCalledOnce();
   });
 
   it('releases the current stream when permission is revoked', async () => {
     const acquired = createStream();
     const status = createPermissionStatus('prompt');
+    const getUserMedia = vi.fn().mockResolvedValue(acquired.stream);
     const service = setup(
       createNavigator({
         permissionStatus: status,
-        getUserMedia: vi.fn().mockResolvedValue(acquired.stream),
+        getUserMedia,
       }),
     );
     await service.initialize();
     await service.enableCamera();
 
     status.setState('denied');
+    await service.reacquireCameraIfPermissionGranted('environment');
 
     expect(acquired.track.stop).toHaveBeenCalledOnce();
+    expect(getUserMedia).toHaveBeenCalledOnce();
     expect(service.stream()).toBeNull();
     expect(service.permissionState()).toBe('denied');
     expect(service.permissionRequired()).toBe(true);

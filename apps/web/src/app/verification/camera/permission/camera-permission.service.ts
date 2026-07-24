@@ -27,6 +27,7 @@ export class CameraPermissionService implements OnDestroy {
   private readonly cameraNavigator = inject(CAMERA_NAVIGATOR);
   private readonly requestTimeoutMs = inject(CAMERA_REQUEST_TIMEOUT_MS);
   private readonly permissionQueryTimeoutMs = inject(CAMERA_PERMISSION_QUERY_TIMEOUT_MS);
+  private readonly browserPermissionState = signal<PermissionState | null>(null);
   private destroyed = false;
 
   readonly permissionState = signal<CameraPermissionState>('checking');
@@ -105,6 +106,19 @@ export class CameraPermissionService implements OnDestroy {
     return this.streamController.request(facingMode);
   }
 
+  reacquireCameraIfPermissionGranted(facingMode: CameraFacingMode): Promise<void> {
+    if (
+      this.destroyed ||
+      this.browserPermissionState() !== 'granted' ||
+      this.permissionState() !== 'prompt' ||
+      this.stream() !== null
+    ) {
+      return Promise.resolve();
+    }
+
+    return this.enableCamera(facingMode);
+  }
+
   releaseCamera(): void {
     this.streamController.release();
     if (!this.destroyed && this.permissionState() === 'granted') {
@@ -119,7 +133,12 @@ export class CameraPermissionService implements OnDestroy {
   }
 
   private handleBrowserPermission(state: PermissionState): void {
-    if (this.destroyed || (state === 'granted' && this.permissionState() === 'requesting')) {
+    if (this.destroyed) {
+      return;
+    }
+
+    this.browserPermissionState.set(state);
+    if (state === 'granted' && this.permissionState() === 'requesting') {
       return;
     }
 

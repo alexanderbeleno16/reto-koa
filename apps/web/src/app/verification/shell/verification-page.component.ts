@@ -80,6 +80,9 @@ export class VerificationPageComponent implements OnInit, OnDestroy {
     }
 
     this.previousStep = currentStep;
+    if (currentStep === 'document-photo') {
+      void this.cameraPermission.reacquireCameraIfPermissionGranted('environment');
+    }
     if (currentStep !== 'selfie' && !this.cameraGateRequired()) {
       queueMicrotask(() => this.activeStepWorkspace()?.nativeElement.focus());
     }

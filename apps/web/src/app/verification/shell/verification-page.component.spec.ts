@@ -5,6 +5,7 @@ import {
   CameraNavigator,
   CameraPermissionService,
 } from '../camera/permission/camera-permission.service';
+import { deferred } from '../camera/testing/capture-test-helpers';
 import { DocumentCaptureComponent } from '../document/document-capture/document-capture.component';
 import { SelfieCaptureComponent } from '../selfie/selfie-capture/selfie-capture.component';
 import { VerificationPageComponent } from './verification-page.component';
@@ -118,6 +119,15 @@ describe('VerificationPageComponent', () => {
     fixture: ComponentFixture<VerificationPageComponent>,
     documentTypeValue = 'cedula',
   ): Promise<void> {
+    await enterDocumentPhotoStep(fixture, documentTypeValue);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  async function enterDocumentPhotoStep(
+    fixture: ComponentFixture<VerificationPageComponent>,
+    documentTypeValue = 'cedula',
+  ): Promise<void> {
     await reachDocumentTypeStep(fixture);
     (
       fixture.nativeElement.querySelector(`input[value="${documentTypeValue}"]`) as HTMLInputElement
@@ -126,8 +136,6 @@ describe('VerificationPageComponent', () => {
     (
       fixture.nativeElement.querySelector('[data-continue-document-type]') as HTMLButtonElement
     ).click();
-    fixture.detectChanges();
-    await fixture.whenStable();
     fixture.detectChanges();
   }
 
@@ -252,7 +260,7 @@ describe('VerificationPageComponent', () => {
   });
 
   it('keeps the Spanish privacy action linked to meaningful information across rendered steps', async () => {
-    const fixture = await render(createNavigator(createPermissionStatus('granted')));
+    const fixture = await render(createNavigator(createPermissionStatus('prompt')));
     const link = fixture.nativeElement.querySelector(
       'a[href="#privacy-information"]',
     ) as HTMLAnchorElement;
@@ -309,7 +317,10 @@ describe('VerificationPageComponent', () => {
   });
 
   it('guards document type continuation, enters the Step 3 camera gate, and retains the selfie', async () => {
-    const fixture = await render(createNavigator(createPermissionStatus('granted')));
+    const getUserMedia = vi.fn();
+    const fixture = await render(
+      createNavigator(createPermissionStatus('prompt'), { getUserMedia }),
+    );
     const blob = await reachDocumentTypeStep(fixture);
 
     const radios = fixture.nativeElement.querySelectorAll(
@@ -346,6 +357,7 @@ describe('VerificationPageComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Paso 3 de 4');
     expect(fixture.nativeElement.textContent).toContain('Fotografía tu licencia de conducción');
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(getUserMedia).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('[data-app-content]').hasAttribute('inert')).toBe(
       true,
     );
@@ -361,20 +373,24 @@ describe('VerificationPageComponent', () => {
   });
 
   it('reacquires the rear-preferred camera for Step 3 and focuses its workspace after the gate', async () => {
+    const request = deferred<MediaStream>();
     const acquired = createStream();
-    const getUserMedia = vi.fn().mockResolvedValue(acquired.stream);
+    const getUserMedia = vi.fn().mockReturnValue(request.promise);
     const fixture = await render(
       createNavigator(createPermissionStatus('granted'), { getUserMedia }),
     );
-    await reachDocumentPhotoStep(fixture);
+    await enterDocumentPhotoStep(fixture);
+    fixture.detectChanges();
 
-    expect(getUserMedia).not.toHaveBeenCalled();
-    const gateAction = fixture.nativeElement.querySelector(
-      '[role="dialog"] button',
-    ) as HTMLButtonElement;
-    expect(document.activeElement).toBe(gateAction);
+    expect(getUserMedia).toHaveBeenCalledOnce();
+    expect(fixture.nativeElement.textContent).toContain('Iniciando cámara');
+    expect(
+      (fixture.nativeElement.querySelector('[role="dialog"] button') as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fixture.detectChanges();
+    expect(getUserMedia).toHaveBeenCalledOnce();
 
-    gateAction.click();
+    request.resolve(acquired.stream);
     await fixture.whenStable();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -387,6 +403,8 @@ describe('VerificationPageComponent', () => {
       },
       audio: false,
     });
+    expect(getUserMedia).toHaveBeenCalledOnce();
+    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
     expect(
       (fixture.nativeElement.querySelector('[data-document-video]') as HTMLVideoElement).srcObject,
     ).toBe(acquired.stream);
@@ -403,9 +421,6 @@ describe('VerificationPageComponent', () => {
       }),
     );
     await reachDocumentPhotoStep(fixture, 'carne');
-    (fixture.nativeElement.querySelector('[role="dialog"] button') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    fixture.detectChanges();
     const documentCapture = fixture.debugElement.query(By.directive(DocumentCaptureComponent))
       .componentInstance as DocumentCaptureComponent;
     const documentBlob = new Blob(['document'], { type: 'image/jpeg' });
@@ -444,9 +459,6 @@ describe('VerificationPageComponent', () => {
       }),
     );
     await reachDocumentPhotoStep(fixture);
-    (fixture.nativeElement.querySelector('[role="dialog"] button') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    fixture.detectChanges();
     const retainedBlob = new Blob(['document'], { type: 'image/jpeg' });
     fixture.componentInstance.completeDocument(retainedBlob);
     fixture.detectChanges();
