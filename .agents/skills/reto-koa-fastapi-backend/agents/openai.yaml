@@ -1,0 +1,4 @@
+interface:
+  display_name: "Reto KOA FastAPI Backend"
+  short_description: "Build the minimal FastAPI verification API"
+  default_prompt: "Use $reto-koa-fastapi-backend to implement and verify a focused API change."

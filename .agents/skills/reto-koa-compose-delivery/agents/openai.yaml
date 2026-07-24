@@ -1,0 +1,4 @@
+interface:
+  display_name: "Reto KOA Compose Delivery"
+  short_description: "Operate and review the local Compose stack"
+  default_prompt: "Use $reto-koa-compose-delivery to validate or operate the local delivery stack safely."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Reto KOA Angular Frontend"
+  short_description: "Build and review the Angular verification UI"
+  default_prompt: "Use $reto-koa-angular-frontend to implement and verify an Angular verification-flow change."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Reto KOA Biometric Verification"
+  short_description: "Design secure biometric verification behavior"
+  default_prompt: "Use $reto-koa-biometric-verification to design or review the biometric verification boundary."

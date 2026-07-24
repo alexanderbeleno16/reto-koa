@@ -1,0 +1,4 @@
+interface:
+  display_name: "Reto KOA Verify Change"
+  short_description: "Run deterministic repo verification safely"
+  default_prompt: "Use $reto-koa-verify-change to verify this repository change with the narrowest explicit mode and report exact evidence."

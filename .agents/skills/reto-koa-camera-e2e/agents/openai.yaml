@@ -1,0 +1,4 @@
+interface:
+  display_name: "Reto KOA Camera E2E"
+  short_description: "Validate camera flows in a real browser"
+  default_prompt: "Use $reto-koa-camera-e2e to add or run reviewed camera browser validation."

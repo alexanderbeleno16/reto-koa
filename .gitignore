@@ -1,7 +1,9 @@
 # Local environment and agent caches
 .env
 .atl/
-.agents/
+.agents/*
+!.agents/skills/
+!.agents/skills/**
 .codegraph/
 
 # JavaScript
