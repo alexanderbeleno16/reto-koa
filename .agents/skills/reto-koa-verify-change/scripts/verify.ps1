@@ -141,9 +141,15 @@ function Assert-ApiToolchain {
         Throw-EnvironmentFailure "Expected uv 0.8.17, found '$uvVersion'."
     }
 
-    $pythonVersion = Invoke-PreflightCommand 'API Python version' 'uv' @(
-        'run', '--frozen', '--no-sync', 'python', '--version'
-    )
+    Push-Location $apiRoot
+    try {
+        $pythonVersion = Invoke-PreflightCommand 'API Python version' 'uv' @(
+            'run', '--frozen', '--no-sync', 'python', '--version'
+        )
+    }
+    finally {
+        Pop-Location
+    }
     if ($pythonVersion -ne 'Python 3.12.11') {
         Throw-EnvironmentFailure "Expected API Python 3.12.11, found '$pythonVersion'."
     }

@@ -10,6 +10,7 @@ $managedEnvironmentNames = @(
     'FAKE_TOOL_LOG', 'FAKE_DOCKER_STATE', 'FAKE_NODE_VERSION', 'FAKE_NPM_VERSION',
     'FAKE_UV_VERSION', 'FAKE_PYTHON_VERSION', 'FAKE_NPM_FAIL_MATCH',
     'FAKE_NPM_FAIL_CODE', 'FAKE_UV_FAIL_MATCH', 'FAKE_UV_FAIL_CODE',
+    'FAKE_UV_REQUIRE_PROJECT',
     'FAKE_DOCKER_FAIL_MATCH', 'FAKE_DOCKER_FAIL_CODE', 'FAKE_DOCKER_UP_STATE',
     'APP_PORT', 'GATEWAY_BASE_URL'
 )
@@ -151,6 +152,7 @@ try {
     New-Item -ItemType Directory -Path $fixtureScripts, $fakeBin -Force | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $fixtureRoot 'apps\web\node_modules') -Force | Out-Null
     New-Item -ItemType Directory -Path (Join-Path $fixtureRoot 'apps\api\.venv') -Force | Out-Null
+    Write-Utf8NoBom (Join-Path $fixtureRoot 'apps\api\pyproject.toml') "[project]`nname = `"fixture`"`nversion = `"0.0.0`"`n"
     Copy-Item -LiteralPath (Join-Path $sourceScriptRoot 'verify.ps1') -Destination $verifyScript
     Copy-Item -LiteralPath (Join-Path $sourceScriptRoot 'verify.cmd') -Destination $verifyLauncher
     Copy-Item -LiteralPath (Join-Path $sourceScriptRoot 'test-fake-tool.ps1') -Destination (Join-Path $fakeBin 'fake-tool.ps1')
@@ -189,6 +191,13 @@ exit /b %ERRORLEVEL%
             'uv run --frozen --no-sync mypy app',
             'uv run --frozen --no-sync pytest'
         ) 'API command order.'
+    }
+
+    Invoke-TestCase 'api Python preflight runs inside the uv project' {
+        Reset-Fakes
+        Set-ProcessEnvironment 'FAKE_UV_REQUIRE_PROJECT' 'true'
+        $result = Invoke-Launcher @('-Mode', 'api')
+        Assert-Equal 0 $result.ExitCode 'API project-aware preflight exit code.'
     }
 
     Invoke-TestCase 'full mode orders boundaries, names timeouts, and avoids volume deletion' {

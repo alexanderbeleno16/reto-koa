@@ -94,6 +94,13 @@ switch ($Tool) {
             exit 0
         }
         if ($argumentsText -eq 'run --frozen --no-sync python --version') {
+            if ((Get-EnvironmentValue 'FAKE_UV_REQUIRE_PROJECT') -eq 'true') {
+                $projectPath = Join-Path (Get-Location).Path 'pyproject.toml'
+                if (-not (Test-Path -LiteralPath $projectPath)) {
+                    [Console]::Error.WriteLine('FAKE uv refused to run outside a project')
+                    exit 41
+                }
+            }
             Write-Output (Get-EnvironmentValue 'FAKE_PYTHON_VERSION' 'Python 3.12.11')
             exit 0
         }
