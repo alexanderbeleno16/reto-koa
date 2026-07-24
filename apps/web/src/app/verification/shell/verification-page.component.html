@@ -51,9 +51,7 @@
           (reacquireCamera)="restartCamera()"
         />
 
-        @if (
-          cameraPermission.permissionState() === 'granted' && cameraPermission.stream() === null
-        ) {
+        @if (showCameraStartAction()) {
           <button type="button" class="start-camera" data-start-camera (click)="enableCamera()">
             Iniciar cámara
           </button>
@@ -128,9 +126,7 @@
           />
         }
 
-        @if (
-          cameraPermission.permissionState() === 'granted' && cameraPermission.stream() === null
-        ) {
+        @if (showCameraStartAction()) {
           <button type="button" class="start-camera" data-start-camera (click)="enableCamera()">
             Iniciar cámara
           </button>
@@ -185,13 +181,10 @@
 
 @if (cameraGateRequired()) {
   <app-camera-permission-dialog
-    [busy]="cameraPermission.isRequesting() || cameraPermission.permissionState() === 'checking'"
-    [checking]="cameraPermission.permissionState() === 'checking'"
+    [busy]="permissionDialogBusy()"
+    [checking]="permissionDialogChecking()"
     [requestable]="cameraPermission.canRequestCamera()"
-    [retry]="
-      cameraPermission.permissionState() === 'denied' ||
-      cameraPermission.permissionState() === 'error'
-    "
+    [retry]="permissionDialogRetry()"
     [error]="cameraPermission.errorMessage()"
     (enableCamera)="enableCamera()"
   />

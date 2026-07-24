@@ -51,6 +51,21 @@ export class VerificationPageComponent implements OnInit, OnDestroy {
   readonly cameraGateRequired = computed(
     () => this.cameraStepActive() && this.cameraPermission.permissionRequired(),
   );
+  readonly showCameraStartAction = computed(
+    () =>
+      this.cameraPermission.permissionState() === 'granted' &&
+      this.cameraPermission.stream() === null,
+  );
+  readonly permissionDialogChecking = computed(
+    () => this.cameraPermission.permissionState() === 'checking',
+  );
+  readonly permissionDialogBusy = computed(
+    () => this.cameraPermission.isRequesting() || this.permissionDialogChecking(),
+  );
+  readonly permissionDialogRetry = computed(() => {
+    const state = this.cameraPermission.permissionState();
+    return state === 'denied' || state === 'error';
+  });
   private readonly restoreFocusAfterGate = effect(() => {
     const permissionRequired = this.cameraGateRequired();
     if (this.wasPermissionRequired && !permissionRequired) {
