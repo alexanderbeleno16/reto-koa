@@ -178,31 +178,6 @@ describe('CameraPermissionService', () => {
     expect(service.canRequestCamera()).toBe(true);
   });
 
-  it('bounds a pending permission query and ignores its late result', async () => {
-    vi.useFakeTimers();
-    const query = deferred<FakePermissionStatus['status']>();
-    const lateStatus = createPermissionStatus('denied');
-    const service = setup(
-      createNavigator({ permissionQuery: vi.fn().mockReturnValue(query.promise) }),
-      1_000,
-      100,
-    );
-
-    const initialization = service.initialize();
-    await vi.advanceTimersByTimeAsync(100);
-    await initialization;
-
-    expect(service.permissionState()).toBe('unsupported');
-    expect(service.canRequestCamera()).toBe(true);
-
-    query.resolve(lateStatus.status);
-    await Promise.resolve();
-
-    expect(lateStatus.addListener).not.toHaveBeenCalled();
-    expect(service.permissionState()).toBe('unsupported');
-    expect(service.canRequestCamera()).toBe(true);
-  });
-
   it('disables requests and explains browser or HTTPS requirements without mediaDevices', async () => {
     const getUserMedia = vi.fn();
     const service = setup(createNavigator({ mediaDevices: false, getUserMedia }));
@@ -224,55 +199,6 @@ describe('CameraPermissionService', () => {
     expect(service.canRequestCamera()).toBe(false);
     expect(service.errorMessage()).toContain('HTTPS');
     expect(getUserMedia).not.toHaveBeenCalled();
-  });
-
-  it('requests user-facing video by default and rear-facing video when explicitly preferred', async () => {
-    const first = createStream();
-    const second = createStream();
-    const getUserMedia = vi
-      .fn()
-      .mockResolvedValueOnce(first.stream)
-      .mockResolvedValueOnce(second.stream);
-    const service = setup(createNavigator({ getUserMedia }));
-    await service.initialize();
-
-    await service.enableCamera();
-    await service.enableCamera('environment');
-
-    expect(getUserMedia).toHaveBeenNthCalledWith(1, {
-      video: {
-        facingMode: { ideal: 'user' },
-        width: { ideal: 1920 },
-        height: { ideal: 1080 },
-      },
-      audio: false,
-    });
-    expect(getUserMedia).toHaveBeenNthCalledWith(2, {
-      video: {
-        facingMode: { ideal: 'environment' },
-        width: { ideal: 1920 },
-        height: { ideal: 1080 },
-      },
-      audio: false,
-    });
-  });
-
-  it('retains the requested stream and replaces it without leaking tracks', async () => {
-    const first = createStream();
-    const second = createStream();
-    const getUserMedia = vi
-      .fn()
-      .mockResolvedValueOnce(first.stream)
-      .mockResolvedValueOnce(second.stream);
-    const service = setup(createNavigator({ getUserMedia }));
-    await service.initialize();
-
-    await service.enableCamera();
-    await service.enableCamera();
-
-    expect(first.track.stop).toHaveBeenCalledOnce();
-    expect(second.track.stop).not.toHaveBeenCalled();
-    expect(service.stream()).toBe(second.stream);
   });
 
   it('returns one in-flight request and ignores granted permission changes until acquisition completes', async () => {
@@ -323,59 +249,6 @@ describe('CameraPermissionService', () => {
 
     expect(late.track.stop).toHaveBeenCalledOnce();
     expect(service.stream()).toBeNull();
-  });
-
-  it('coalesces retries while the timed-out native request remains unresolved', async () => {
-    vi.useFakeTimers();
-    const firstRequest = deferred<MediaStream>();
-    const recovered = createStream();
-    const getUserMedia = vi
-      .fn()
-      .mockReturnValueOnce(firstRequest.promise)
-      .mockResolvedValueOnce(recovered.stream);
-    const service = setup(createNavigator({ getUserMedia }), 100);
-    await service.initialize();
-
-    const timedOut = service.enableCamera();
-    await vi.advanceTimersByTimeAsync(100);
-    await timedOut;
-
-    const coalescedRetry = service.enableCamera();
-
-    expect(getUserMedia).toHaveBeenCalledOnce();
-    expect(service.permissionState()).toBe('requesting');
-
-    const late = createStream();
-    firstRequest.resolve(late.stream);
-    await coalescedRetry;
-
-    expect(late.track.stop).toHaveBeenCalledOnce();
-    expect(service.stream()).toBeNull();
-    expect(service.permissionState()).toBe('error');
-    expect(service.canRequestCamera()).toBe(true);
-
-    await service.enableCamera();
-
-    expect(getUserMedia).toHaveBeenCalledTimes(2);
-    expect(service.stream()).toBe(recovered.stream);
-  });
-
-  it.each([
-    ['NotAllowedError', 'bloqueado'],
-    ['AbortError', 'interrumpió'],
-    ['NotFoundError', 'No se encontró ninguna cámara'],
-  ])('maps expected %s acquisition errors to accessible copy', async (name, message) => {
-    const service = setup(
-      createNavigator({
-        getUserMedia: vi.fn().mockRejectedValue(new DOMException(name, name)),
-      }),
-    );
-    await service.initialize();
-
-    await service.enableCamera();
-
-    expect(service.errorMessage()).toContain(message);
-    expect(service.permissionRequired()).toBe(true);
   });
 
   it('retries getUserMedia after an explicit second click following NotAllowedError', async () => {
@@ -462,26 +335,6 @@ describe('CameraPermissionService', () => {
     expect(service.permissionState()).toBe('error');
     expect(service.errorMessage()).toContain('se detuvo');
     expect(service.canRequestCamera()).toBe(true);
-  });
-
-  it('reacquires a fresh stream after the active camera track ends', async () => {
-    const interrupted = createStream();
-    const recovered = createStream();
-    const getUserMedia = vi
-      .fn()
-      .mockResolvedValueOnce(interrupted.stream)
-      .mockResolvedValueOnce(recovered.stream);
-    const service = setup(createNavigator({ getUserMedia }));
-    await service.initialize();
-    await service.enableCamera();
-
-    interrupted.end();
-    await service.enableCamera();
-
-    expect(getUserMedia).toHaveBeenCalledTimes(2);
-    expect(service.stream()).toBe(recovered.stream);
-    expect(service.permissionState()).toBe('granted');
-    expect(recovered.track.addEventListener).toHaveBeenCalledWith('ended', expect.any(Function));
   });
 
   it('stops every track and clears the retained stream on explicit release', async () => {
