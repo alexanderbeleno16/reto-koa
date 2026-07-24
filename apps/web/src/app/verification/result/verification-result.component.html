@@ -43,6 +43,16 @@
           El porcentaje de similitud es una señal de comparación y no constituye una prueba absoluta
           de identidad.
         </p>
+        <div class="result-card__actions result-card__actions--single">
+          <button
+            type="button"
+            class="result-card__action"
+            data-restart-verification
+            (click)="restart.emit()"
+          >
+            Reiniciar verificación
+          </button>
+        </div>
       </section>
     }
     @case ('error') {

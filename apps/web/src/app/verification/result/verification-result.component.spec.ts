@@ -58,6 +58,8 @@ describe('VerificationResultComponent', () => {
   });
 
   it('renders a match with an accessible label, formatted score, threshold, and document type', () => {
+    const restart = vi.fn();
+    fixture.componentInstance.restart.subscribe(restart);
     const element = render({
       status: 'match',
       similarity: 0.875,
@@ -66,6 +68,9 @@ describe('VerificationResultComponent', () => {
     });
     const outcome = element.querySelector('[data-verification-state="match"]');
     const icon = element.querySelector('.result-card__outcome-icon');
+    const restartAction = element.querySelector(
+      '[data-restart-verification]',
+    ) as HTMLButtonElement;
 
     expect(accessibleName(outcome as Element, element)).toBe('Coincidencia encontrada');
     expect(element.textContent).toContain('Coincidencia encontrada');
@@ -74,9 +79,16 @@ describe('VerificationResultComponent', () => {
     expect(element.textContent).toContain('Cédula de ciudadanía');
     expect(element.textContent).toContain('no constituye una prueba absoluta de identidad');
     expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(accessibleName(restartAction, element)).toBe('Reiniciar verificación');
+
+    restartAction.click();
+
+    expect(restart).toHaveBeenCalledOnce();
   });
 
   it('renders the labelled backend no-match decision with its document and a decorative X', () => {
+    const restart = vi.fn();
+    fixture.componentInstance.restart.subscribe(restart);
     const element = render({
       status: 'no-match',
       similarity: 0.42,
@@ -85,6 +97,9 @@ describe('VerificationResultComponent', () => {
     });
     const outcome = element.querySelector('[data-verification-state="no-match"]');
     const icon = element.querySelector('.result-card__outcome-icon');
+    const restartAction = element.querySelector(
+      '[data-restart-verification]',
+    ) as HTMLButtonElement;
 
     expect(accessibleName(outcome as Element, element)).toBe('No se encontró coincidencia');
     expect(element.textContent).toContain('No se encontró coincidencia');
@@ -93,6 +108,11 @@ describe('VerificationResultComponent', () => {
     expect(element.textContent).toContain('Carné de identificación');
     expect(icon?.textContent).toContain('×');
     expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(accessibleName(restartAction, element)).toBe('Reiniciar verificación');
+
+    restartAction.click();
+
+    expect(restart).toHaveBeenCalledOnce();
   });
 
   it('offers restart and explicit retry, then moves focus to the new pending status', async () => {

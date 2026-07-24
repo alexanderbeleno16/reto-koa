@@ -110,6 +110,10 @@
   margin: 1.5rem auto 0;
 }
 
+.result-card__actions--single {
+  width: min(100%, 16rem);
+}
+
 .result-card__action {
   min-height: 3.25rem;
   padding: 0.75rem 1.5rem;
@@ -141,7 +145,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .result-card__actions {
+  .result-card__actions:not(.result-card__actions--single) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
