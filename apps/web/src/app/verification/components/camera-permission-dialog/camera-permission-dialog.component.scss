@@ -1,0 +1,196 @@
+.backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  overflow-y: auto;
+  background: var(--koa-overlay-backdrop);
+  backdrop-filter: blur(10px);
+  animation: backdrop-in 180ms ease-out both;
+}
+
+.dialog {
+  width: min(100%, 34rem);
+  padding: clamp(1.5rem, 5vw, 3rem);
+  border: 1px solid var(--koa-dialog-border);
+  border-radius: 1.75rem;
+  background: var(--koa-white);
+  box-shadow: var(--koa-dialog-shadow);
+  color: var(--koa-slate);
+  text-align: center;
+  animation: dialog-in 220ms ease-out both;
+
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--koa-blue);
+    outline-offset: 3px;
+  }
+}
+
+.dialog__icon {
+  display: grid;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin: 0 auto 1.5rem;
+  place-items: center;
+  border-radius: 1rem;
+  background: var(--koa-mint);
+  color: var(--koa-navy);
+
+  svg {
+    width: 2.3rem;
+    fill: none;
+    stroke: currentcolor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+  }
+}
+
+h2 {
+  margin: 0;
+  color: var(--koa-navy);
+  font-family: Montserrat, 'Segoe UI', sans-serif;
+  font-size: clamp(2rem, 6vw, 2.65rem);
+  line-height: 1.08;
+}
+
+.dialog__description {
+  max-width: 28rem;
+  margin: 1.25rem auto 0;
+  font-size: clamp(1rem, 3vw, 1.15rem);
+  line-height: 1.65;
+}
+
+.dialog__error {
+  margin: 1.25rem 0 0;
+  padding: 0.85rem 1rem;
+  border-left: 4px solid var(--koa-error);
+  border-radius: 0.5rem;
+  background: var(--koa-error-surface);
+  color: var(--koa-error-foreground);
+  font-weight: 650;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.dialog__action {
+  display: inline-flex;
+  width: 100%;
+  min-height: 3.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+  border: 0;
+  border-radius: 0.65rem;
+  background: var(--koa-navy);
+  color: var(--koa-white);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease;
+
+  &:hover:not(:disabled) {
+    background: var(--koa-blue);
+    transform: translateY(-2px);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--koa-mint);
+    outline-offset: 3px;
+  }
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.75;
+  }
+}
+
+.dialog__spinner {
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 2px solid var(--koa-spinner-track);
+  border-top-color: var(--koa-white);
+  border-radius: 50%;
+  animation: spin 650ms linear infinite;
+}
+
+.dialog__note {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.65rem;
+  margin: 1.5rem auto 0;
+  color: var(--koa-muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+
+  svg {
+    flex: 0 0 auto;
+    width: 1.25rem;
+    fill: none;
+    stroke: currentcolor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+  }
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.98);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-height: 42rem) {
+  .dialog {
+    padding-block: 1.25rem;
+  }
+
+  .dialog__icon {
+    width: 3.5rem;
+    height: 3.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .dialog__description,
+  .dialog__action,
+  .dialog__note {
+    margin-top: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .dialog,
+  .dialog__spinner {
+    animation: none;
+  }
+
+  .dialog__action {
+    transition: none;
+  }
+}

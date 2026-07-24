@@ -1,0 +1,61 @@
+<form class="document-type-form" (submit)="submit($event)">
+  <fieldset>
+    <legend>Elige el documento que vas a fotografiar</legend>
+    <p class="document-type-form__hint">
+      Selecciona una sola opción. Podrás revisar el documento antes de continuar.
+    </p>
+
+    <div class="document-options">
+      @for (option of options; track option.value) {
+        <label
+          class="document-option"
+          [class.document-option--selected]="selection() === option.value"
+        >
+          <input
+            type="radio"
+            name="document-type"
+            [value]="option.value"
+            [checked]="selection() === option.value"
+            [attr.aria-describedby]="option.value + '-description'"
+            (change)="select(option.value)"
+          />
+          <span class="document-option__icon" aria-hidden="true">
+            <svg viewBox="0 0 32 32">
+              @switch (option.value) {
+                @case ('cedula') {
+                  <rect x="3.5" y="6.5" width="25" height="19" rx="3" />
+                  <circle cx="11" cy="14" r="3" />
+                  <path d="M7 21c.8-2.6 2.2-4 4-4s3.2 1.4 4 4M18 12h7M18 16h7M18 20h5" />
+                }
+                @case ('carne') {
+                  <path d="M12 3h8v5h-8zM16 8v4" />
+                  <rect x="5" y="11" width="22" height="17" rx="3" />
+                  <circle cx="12" cy="18" r="2.5" />
+                  <path d="M8.5 24c.6-2 1.8-3 3.5-3s2.9 1 3.5 3M18 17h6M18 21h6" />
+                }
+                @case ('licencia-conduccion') {
+                  <rect x="3.5" y="7" width="25" height="18" rx="3" />
+                  <circle cx="11" cy="16" r="3.5" />
+                  <path d="M11 12.5v7M7.5 16h7M18 13h7M18 17h7M18 21h5" />
+                }
+              }
+            </svg>
+          </span>
+          <span class="document-option__copy">
+            <strong>{{ option.label }}</strong>
+            <span [id]="option.value + '-description'">{{ option.description }}</span>
+          </span>
+        </label>
+      }
+    </div>
+
+    <button
+      type="submit"
+      class="continue-button"
+      data-continue-document-type
+      [disabled]="selection() === null"
+    >
+      Continuar
+    </button>
+  </fieldset>
+</form>

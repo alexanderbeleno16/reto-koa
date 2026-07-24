@@ -1,0 +1,109 @@
+@use '../../styles/capture-primitives' as capture;
+
+:host {
+  display: block;
+}
+
+@include capture.capture-primitives(
+  (
+    content-width: min(100%, 52rem),
+    quality-columns: repeat(3, 1fr),
+    quality-item-min-height: 3.25rem,
+    quality-font-maximum: 0.95rem,
+    retry-margin-top: 1rem,
+  )
+);
+
+.camera-frame {
+  width: min(100%, 52rem);
+  position: relative;
+  display: grid;
+  aspect-ratio: 4 / 3;
+  margin: 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border: 3px solid var(--koa-navy);
+  border-radius: 1rem;
+  background: var(--koa-camera-surface);
+}
+
+.camera-frame video,
+.camera-frame__preview {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+}
+
+.camera-frame video {
+  transform: scaleX(-1);
+}
+
+.camera-frame__video--hidden {
+  visibility: hidden;
+}
+
+.camera-frame__oval {
+  display: grid;
+  width: min(64%, 22rem);
+  aspect-ratio: 0.78;
+  place-items: center;
+  z-index: 1;
+  border: 3px dashed var(--koa-error);
+  border-radius: 50%;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+
+  svg {
+    width: 34%;
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.72);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+  }
+}
+
+.camera-frame--valid .camera-frame__oval {
+  border-color: var(--koa-mint);
+  box-shadow: 0 0 0 0.2rem rgba(118, 237, 185, 0.18);
+}
+
+.camera-frame__label {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 999px;
+  z-index: 2;
+  background: var(--koa-white);
+  color: var(--koa-navy);
+  font-size: 0.9rem;
+  font-weight: 800;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 30rem) {
+  .camera-frame {
+    aspect-ratio: 3 / 4;
+  }
+
+  .camera-frame__oval {
+    width: 76%;
+  }
+
+  @include capture.capture-mobile-actions;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .camera-frame__oval {
+    transition: none;
+  }
+}

@@ -1,0 +1,69 @@
+<div class="backdrop">
+  <section
+    #dialog
+    class="dialog"
+    role="dialog"
+    tabindex="-1"
+    aria-modal="true"
+    aria-labelledby="camera-permission-title"
+    aria-describedby="camera-permission-description camera-permission-note"
+    (keydown)="containFocus($event)"
+  >
+    <div class="dialog__icon" aria-hidden="true">
+      <svg viewBox="0 0 32 32">
+        <path d="M8 11h10a3 3 0 0 1 3 3v9H8z" />
+        <path d="m21 16 5-3v9l-5-3" />
+        <path d="M16 5 8 8v6c0 6 3.4 10.1 8 12 4.6-1.9 8-6 8-12V8z" />
+      </svg>
+    </div>
+
+    <h2 id="camera-permission-title">Se requiere acceso a la cámara</h2>
+    <p id="camera-permission-description" class="dialog__description">
+      Usamos la cámara para preparar una selfie y la foto de tu documento. En esta versión, las
+      imágenes permanecen solo en la memoria de este navegador y no se envían a un servidor.
+    </p>
+
+    <details id="camera-privacy-details" class="dialog__privacy">
+      <summary>Cómo cuidamos tus imágenes</summary>
+      <p>
+        No se captura nada al habilitar la cámara. Cada foto requiere una acción tuya y se elimina
+        de la memoria al cerrar o recargar esta página.
+      </p>
+    </details>
+
+    @if (error(); as errorMessage) {
+      <p class="dialog__error" role="alert">{{ errorMessage }}</p>
+    }
+
+    <button
+      #primaryAction
+      type="button"
+      class="dialog__action"
+      [disabled]="busy() || !requestable()"
+      (click)="enableCamera.emit()"
+    >
+      @if (busy()) {
+        <span class="dialog__spinner" aria-hidden="true"></span>
+        @if (checking()) {
+          Comprobando cámara…
+        } @else {
+          Iniciando cámara…
+        }
+      } @else if (!requestable()) {
+        Cámara no disponible
+      } @else if (retry()) {
+        Intentar de nuevo
+      } @else {
+        Habilitar cámara
+      }
+    </button>
+
+    <p id="camera-permission-note" class="dialog__note">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="6" y="10" width="12" height="10" rx="2" />
+        <path d="M9 10V7a3 3 0 0 1 6 0v3" />
+      </svg>
+      <span>Tú mantienes el control. No se captura nada sin tu acción.</span>
+    </p>
+  </section>
+</div>

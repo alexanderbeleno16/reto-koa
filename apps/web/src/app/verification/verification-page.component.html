@@ -1,0 +1,198 @@
+<div
+  class="application"
+  data-app-content
+  [attr.inert]="cameraGateRequired() ? '' : null"
+  [attr.aria-hidden]="cameraGateRequired() ? 'true' : null"
+>
+  <header class="header">
+    <a class="brand" href="/" aria-label="Inicio de KOA Verify">
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32">
+          <path d="M16 3 6 7v8c0 7 4.2 11.9 10 14 5.8-2.1 10-7 10-14V7z" />
+          <path d="m11 16 3 3 7-8" />
+        </svg>
+      </span>
+      <span>KOA Verify</span>
+    </a>
+    <a class="header__privacy" href="#privacy-information" aria-label="Privacidad y ayuda">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 3 5 6v5c0 5 2.9 8.4 7 10 4.1-1.6 7-5 7-10V6z" />
+      </svg>
+      <span>Privacidad y ayuda</span>
+    </a>
+  </header>
+
+  <main class="layout">
+    <aside class="progress-rail">
+      <div class="progress-rail__heading">
+        <h2>Progreso de la verificación</h2>
+        <p>{{ progressText() }}</p>
+      </div>
+      <app-verification-stepper [steps]="steps()" />
+    </aside>
+
+    @if (currentStep() === 'selfie') {
+      <section
+        #cameraWorkspace
+        class="workspace"
+        data-selfie-workspace
+        tabindex="-1"
+        aria-labelledby="selfie-title"
+      >
+        <div class="workspace__heading">
+          <p class="workspace__eyebrow">{{ progressText() }}</p>
+          <h1 id="selfie-title">Toma una selfie clara</h1>
+          <p>Coloca tu rostro dentro del óvalo en un lugar bien iluminado.</p>
+        </div>
+
+        <app-selfie-capture
+          [stream]="cameraPermission.stream()"
+          (continue)="completeSelfie($event)"
+          (reacquireCamera)="restartCamera()"
+        />
+
+        @if (
+          cameraPermission.permissionState() === 'granted' && cameraPermission.stream() === null
+        ) {
+          <button type="button" class="start-camera" data-start-camera (click)="enableCamera()">
+            Iniciar cámara
+          </button>
+        }
+
+        <section
+          id="privacy-information"
+          class="privacy-information"
+          aria-labelledby="privacy-information-title"
+        >
+          <h2 id="privacy-information-title">Privacidad y uso de la cámara</h2>
+          <p>
+            La cámara se inicia solo después de tu acción y se detiene cuando sales de esta página
+            de verificación. La foto se captura únicamente cuando usas el control de captura.
+          </p>
+        </section>
+      </section>
+    } @else if (currentStep() === 'document-type') {
+      <section
+        #activeStepWorkspace
+        class="workspace workspace--next-step"
+        data-step-workspace="document-type"
+        tabindex="-1"
+        aria-labelledby="document-type-title"
+      >
+        <div class="workspace__heading">
+          <p class="workspace__eyebrow">{{ progressText() }}</p>
+          <h1 id="document-type-title">Selecciona tu tipo de documento</h1>
+          <p>La selfie fue capturada y está lista para la verificación.</p>
+        </div>
+
+        <app-document-type-selection
+          [selection]="selectedDocumentType()"
+          (selectionChange)="selectDocumentType($event)"
+          (continueSelection)="continueDocumentType()"
+        />
+
+        <section
+          id="privacy-information"
+          class="privacy-information"
+          aria-labelledby="privacy-information-title"
+        >
+          <h2 id="privacy-information-title">Privacidad y uso de la cámara</h2>
+          <p>
+            La cámara se usa solo durante los pasos que requieren una captura. Cada imagen se crea
+            únicamente cuando usas su control de captura y la cámara se detiene al completar el paso
+            o salir de esta página.
+          </p>
+        </section>
+      </section>
+    } @else if (currentStep() === 'document-photo') {
+      <section
+        #activeStepWorkspace
+        #cameraWorkspace
+        class="workspace workspace--next-step"
+        data-step-workspace="document-photo"
+        tabindex="-1"
+        aria-labelledby="document-photo-title"
+      >
+        <div class="workspace__heading">
+          <p class="workspace__eyebrow">{{ progressText() }}</p>
+          <h1 id="document-photo-title">Fotografía tu {{ selectedDocumentTypeLabel() }}</h1>
+          <p>Ubica el documento completo dentro del marco y evita reflejos o movimiento.</p>
+        </div>
+
+        @if (selectedDocumentType(); as documentType) {
+          <app-document-capture
+            [documentType]="documentType"
+            [stream]="cameraPermission.stream()"
+            (continue)="completeDocument($event)"
+            (reacquireCamera)="restartCamera()"
+          />
+        }
+
+        @if (
+          cameraPermission.permissionState() === 'granted' && cameraPermission.stream() === null
+        ) {
+          <button type="button" class="start-camera" data-start-camera (click)="enableCamera()">
+            Iniciar cámara
+          </button>
+        }
+
+        <section
+          id="privacy-information"
+          class="privacy-information"
+          aria-labelledby="privacy-information-title"
+        >
+          <h2 id="privacy-information-title">Privacidad y uso de la cámara</h2>
+          <p>
+            La cámara se usa solo durante los pasos que requieren una captura. Cada imagen se crea
+            únicamente cuando usas su control de captura y la cámara se detiene al completar el paso
+            o salir de esta página.
+          </p>
+        </section>
+      </section>
+    } @else if (currentStep() === 'result') {
+      <section
+        #activeStepWorkspace
+        class="workspace workspace--next-step"
+        data-step-workspace="result"
+        tabindex="-1"
+        aria-labelledby="result-title"
+      >
+        <div class="workspace__heading">
+          <p class="workspace__eyebrow">{{ progressText() }}</p>
+          <h1 id="result-title">Comparación pendiente</h1>
+          <p>
+            La selfie y la foto del documento están listas. La comparación de identidad se realizará
+            cuando el backend de verificación esté disponible.
+          </p>
+        </div>
+
+        <section
+          id="privacy-information"
+          class="privacy-information"
+          aria-labelledby="privacy-information-title"
+        >
+          <h2 id="privacy-information-title">Privacidad y uso de la cámara</h2>
+          <p>
+            La cámara se usa solo durante los pasos que requieren una captura. Cada imagen se crea
+            únicamente cuando usas su control de captura y la cámara se detiene al completar el paso
+            o salir de esta página.
+          </p>
+        </section>
+      </section>
+    }
+  </main>
+</div>
+
+@if (cameraGateRequired()) {
+  <app-camera-permission-dialog
+    [busy]="cameraPermission.isRequesting() || cameraPermission.permissionState() === 'checking'"
+    [checking]="cameraPermission.permissionState() === 'checking'"
+    [requestable]="cameraPermission.canRequestCamera()"
+    [retry]="
+      cameraPermission.permissionState() === 'denied' ||
+      cameraPermission.permissionState() === 'error'
+    "
+    [error]="cameraPermission.errorMessage()"
+    (enableCamera)="enableCamera()"
+  />
+}

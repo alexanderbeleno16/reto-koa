@@ -1,0 +1,218 @@
+@use 'sass:map';
+
+@mixin capture-primitives($config) {
+  $content-width: map.get($config, content-width);
+  $quality-columns: map.get($config, quality-columns);
+  $quality-item-min-height: map.get($config, quality-item-min-height);
+  $quality-font-maximum: map.get($config, quality-font-maximum);
+  $capture-margin-top: 1.25rem;
+  $retry-margin-top: 1.25rem;
+  $constrain-quality-copy: false;
+
+  @if map.has-key($config, capture-margin-top) {
+    $capture-margin-top: map.get($config, capture-margin-top);
+  }
+
+  @if map.has-key($config, retry-margin-top) {
+    $retry-margin-top: map.get($config, retry-margin-top);
+  } @else {
+    $retry-margin-top: $capture-margin-top;
+  }
+
+  @if map.has-key($config, constrain-quality-copy) {
+    $constrain-quality-copy: map.get($config, constrain-quality-copy);
+  }
+
+  .quality-list,
+  .guidance-note,
+  .guidance-message {
+    width: $content-width;
+  }
+
+  .status-dot,
+  .quality-list__indicator {
+    width: 0.65rem;
+    height: 0.65rem;
+    flex: 0 0 auto;
+    border-radius: 50%;
+  }
+
+  .status-dot {
+    background: var(--koa-mint);
+  }
+
+  .analysis-canvas {
+    display: none;
+  }
+
+  .quality-list {
+    display: grid;
+    grid-template-columns: $quality-columns;
+    gap: 1px;
+    margin: 1rem auto 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--koa-border);
+    border-radius: 0.75rem;
+    background: var(--koa-border);
+    list-style: none;
+
+    li {
+      display: flex;
+      min-height: $quality-item-min-height;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem;
+      background: var(--koa-white);
+      font-size: clamp(0.72rem, 2.4vw, $quality-font-maximum);
+      font-weight: 700;
+      text-align: left;
+
+      @if $constrain-quality-copy {
+        min-width: 0;
+      }
+    }
+  }
+
+  .quality-list__copy {
+    display: grid;
+    gap: 0.2rem;
+
+    @if $constrain-quality-copy {
+      min-width: 0;
+    }
+
+    small {
+      color: var(--koa-muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      line-height: 1.3;
+
+      @if $constrain-quality-copy {
+        overflow-wrap: anywhere;
+      }
+    }
+  }
+
+  .quality-list__indicator {
+    background: var(--koa-error);
+  }
+
+  .quality-list__item--passed .quality-list__indicator {
+    background: var(--koa-success);
+  }
+
+  .guidance-note,
+  .guidance-message {
+    margin: 1.25rem auto 0;
+    color: var(--koa-muted);
+    line-height: 1.5;
+    text-align: center;
+  }
+
+  .guidance-message--error {
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--koa-error);
+    border-radius: 0.65rem;
+    background: color-mix(in srgb, var(--koa-error) 8%, var(--koa-white));
+    color: var(--koa-error);
+    font-weight: 700;
+  }
+
+  .capture-actions {
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-top: 1.25rem;
+  }
+
+  .button {
+    min-width: 8.75rem;
+    min-height: 3.25rem;
+    padding: 0.75rem 1.5rem;
+    border: 2px solid transparent;
+    border-radius: 0.65rem;
+    font-weight: 800;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 3px solid var(--koa-blue);
+      outline-offset: 3px;
+    }
+  }
+
+  .button--primary {
+    background: var(--koa-mint);
+    color: var(--koa-navy);
+  }
+
+  .button--secondary {
+    border-color: var(--koa-navy);
+    background: var(--koa-white);
+    color: var(--koa-navy);
+  }
+
+  .capture-button {
+    display: block;
+    margin: $capture-margin-top auto 0;
+  }
+
+  .retry-guidance {
+    display: block;
+    margin: $retry-margin-top auto 0;
+  }
+
+  .dialog-backdrop {
+    position: fixed;
+    z-index: 1000;
+    display: grid;
+    inset: 0;
+    place-items: center;
+    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+      max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--koa-overlay-backdrop);
+  }
+
+  .rejection-dialog {
+    width: min(100%, 32rem);
+    padding: clamp(1.25rem, 5vw, 2rem);
+    border-radius: 1rem;
+    background: var(--koa-white);
+    color: var(--koa-slate);
+    box-shadow: 0 1.5rem 4rem rgba(8, 27, 49, 0.28);
+
+    h2 {
+      margin: 0;
+      color: var(--koa-navy);
+      font-family: Montserrat, 'Segoe UI', sans-serif;
+      font-size: 1.65rem;
+    }
+
+    p {
+      margin: 0.75rem 0 0;
+      line-height: 1.5;
+    }
+
+    ul {
+      margin: 1rem 0 1.5rem;
+      padding-left: 1.25rem;
+      line-height: 1.7;
+    }
+  }
+}
+
+@mixin capture-mobile-actions {
+  .quality-list {
+    grid-template-columns: 1fr;
+  }
+
+  .capture-actions {
+    flex-direction: column-reverse;
+  }
+
+  .button {
+    width: 100%;
+  }
+}

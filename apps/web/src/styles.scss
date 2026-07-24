@@ -1,1 +1,76 @@
-/* You can add global styles to this file, and also import other style files */
+:root {
+  color-scheme: light;
+  --koa-mint: #2ae0a1;
+  --koa-navy: #050059;
+  --koa-blue: #0060e8;
+  --koa-pale-mint: #effff7;
+  --koa-white: #fff;
+  --koa-slate: #313d67;
+  --koa-border: #d4e2da;
+  --koa-muted: #5d6862;
+  --koa-error: #d92d20;
+  --koa-success: #16875e;
+  --koa-camera-surface: #11106c;
+  --koa-overlay-backdrop: rgba(49, 61, 103, 0.74);
+  --koa-dialog-border: rgba(5, 0, 89, 0.12);
+  --koa-dialog-shadow: 0 1.5rem 4rem rgba(5, 0, 89, 0.18);
+  --koa-error-surface: #fff3f1;
+  --koa-error-foreground: #85160e;
+  --koa-spinner-track: rgba(255, 255, 255, 0.4);
+  --koa-step-muted: #6c756f;
+  --koa-step-border: #ccd9d2;
+  --koa-step-active-surface: rgba(42, 224, 161, 0.12);
+  --koa-header-height: 5.25rem;
+  font-family:
+    Sora,
+    'Segoe UI',
+    'Avenir Next',
+    Avenir,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 20rem;
+  background: var(--koa-pale-mint);
+}
+
+body {
+  min-width: 20rem;
+  min-height: 100%;
+  margin: 0;
+  overflow-x: hidden;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+::selection {
+  background: var(--koa-mint);
+  color: var(--koa-navy);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -1,0 +1,90 @@
+@use '../../styles/capture-primitives' as capture;
+
+:host {
+  display: block;
+}
+
+@include capture.capture-primitives(
+  (
+    content-width: min(100%, 54rem),
+    quality-columns: repeat(3, minmax(0, 1fr)),
+    quality-item-min-height: 3.5rem,
+    quality-font-maximum: 0.92rem,
+    constrain-quality-copy: true,
+  )
+);
+
+.document-frame {
+  width: min(100%, 54rem);
+  position: relative;
+  display: grid;
+  aspect-ratio: 16 / 10;
+  margin: 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border: 3px solid var(--koa-navy);
+  border-radius: 1rem;
+  background: var(--koa-camera-surface);
+}
+
+.document-frame video,
+.document-frame__preview {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  object-fit: cover;
+}
+
+.document-frame__video--hidden {
+  visibility: hidden;
+}
+
+.document-frame__guide {
+  position: absolute;
+  z-index: 1;
+  width: 84%;
+  aspect-ratio: 1.58;
+  border: 3px dashed var(--koa-mint);
+  border-radius: 0.65rem;
+  box-shadow: 0 0 0 100vmax rgba(5, 0, 89, 0.18);
+}
+
+.document-frame__face-box {
+  position: absolute;
+  z-index: 2;
+  border: 3px solid var(--koa-mint);
+  border-radius: 0.4rem;
+  box-shadow: 0 0 0 0.15rem rgba(42, 224, 161, 0.2);
+  pointer-events: none;
+}
+
+.document-frame__label {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  max-width: calc(100% - 2rem);
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.7rem 1rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--koa-white);
+  color: var(--koa-navy);
+  font-size: 0.88rem;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .document-frame__guide {
+    width: 90%;
+  }
+
+  @include capture.capture-mobile-actions;
+}

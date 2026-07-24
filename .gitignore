@@ -2,12 +2,14 @@
 .env
 .atl/
 .agents/
+.codegraph/
 
 # JavaScript
 node_modules/
 dist/
 .angular/
 coverage/
+.playwright-cli/
 
 # Python
 .venv/

@@ -1,0 +1,222 @@
+<div
+  class="document-content"
+  data-document-content
+  [attr.inert]="rejectionVisible() || technicalFailure() !== null ? '' : null"
+>
+  <div class="document-frame">
+    @if (stream()) {
+      <video
+        #video
+        data-document-video
+        [class.document-frame__video--hidden]="previewUrl() !== null"
+        autoplay
+        muted
+        playsinline
+        aria-label="Cámara en vivo para fotografiar el documento"
+        (loadedmetadata)="handleVideoReady()"
+      ></video>
+    }
+    @if (previewUrl(); as preview) {
+      <img
+        class="document-frame__preview"
+        [src]="preview"
+        alt="Vista previa del documento capturado"
+      />
+    }
+
+    @if (previewUrl() === null) {
+      <div class="document-frame__guide" aria-hidden="true"></div>
+
+      @for (box of faceBoxes(); track $index) {
+        <span
+          class="document-frame__face-box document-frame__face-box--detected"
+          data-face-box
+          aria-hidden="true"
+          [style.left.%]="box.left"
+          [style.top.%]="box.top"
+          [style.width.%]="box.width"
+          [style.height.%]="box.height"
+        ></span>
+      }
+    }
+
+    <p class="document-frame__label" aria-live="polite">
+      @switch (detectorStatus()) {
+        @case ('loading') {
+          Cargando guía en vivo
+        }
+        @case ('ready') {
+          <span class="status-dot" aria-hidden="true"></span>
+          {{ previewUrl() === null ? 'Cámara en vivo' : 'Documento capturado' }} ·
+          {{ documentTypeLabel() }}
+        }
+        @case ('error') {
+          Guía no disponible
+        }
+        @default {
+          {{ documentTypeLabel() }}
+        }
+      }
+    </p>
+  </div>
+
+  <p
+    class="visually-hidden"
+    data-guidance-status
+    role="status"
+    aria-live="polite"
+    aria-atomic="true"
+  >
+    {{ guidanceStatusAnnouncement() }}
+  </p>
+
+  <canvas #analysisCanvas class="analysis-canvas" aria-hidden="true"></canvas>
+
+  @if (detectorError(); as error) {
+    <p class="guidance-message guidance-message--error" role="alert">{{ error }}</p>
+    @if (playbackFailure()) {
+      <button
+        #cameraRecoveryAction
+        type="button"
+        class="button button--secondary retry-guidance"
+        data-reacquire-camera
+        (click)="requestCameraRecovery()"
+      >
+        Reiniciar cámara
+      </button>
+    } @else {
+      <button
+        type="button"
+        class="button button--secondary retry-guidance"
+        data-retry-document-guidance
+        (click)="retryGuidance()"
+      >
+        Reintentar guía
+      </button>
+    }
+  } @else if (detectorStatus() === 'loading') {
+    <p class="guidance-message" role="status">Preparando la guía en vivo…</p>
+  }
+
+  <ul class="quality-list" aria-label="Guía en vivo sobre la foto del documento">
+    <li [class.quality-list__item--passed]="guidance().lighting.passed">
+      <span class="quality-list__indicator" aria-hidden="true"></span>
+      <span class="quality-list__copy">
+        <span>Buena iluminación</span>
+        <small>{{ guidance().lighting.passed ? 'Listo' : guidance().lighting.reason }}</small>
+      </span>
+    </li>
+    <li [class.quality-list__item--passed]="guidance().face.passed">
+      <span class="quality-list__indicator" aria-hidden="true"></span>
+      <span class="quality-list__copy">
+        <span>Rostro visible en el documento</span>
+        <small>{{ guidance().face.passed ? 'Listo' : guidance().face.reason }}</small>
+      </span>
+    </li>
+    <li [class.quality-list__item--passed]="guidance().sharpness.passed">
+      <span class="quality-list__indicator" aria-hidden="true"></span>
+      <span class="quality-list__copy">
+        <span>Imagen nítida</span>
+        <small>{{ guidance().sharpness.passed ? 'Listo' : guidance().sharpness.reason }}</small>
+      </span>
+    </li>
+  </ul>
+
+  @if (previewUrl() !== null) {
+    <div class="capture-actions">
+      <button
+        #retakeAction
+        type="button"
+        class="button button--secondary"
+        data-retake-document
+        (click)="retake()"
+      >
+        Volver a tomar
+      </button>
+      <button
+        type="button"
+        class="button button--primary"
+        data-continue-document
+        (click)="continueWithDocument()"
+      >
+        Continuar
+      </button>
+    </div>
+  } @else if (captureReady()) {
+    <button
+      #captureAction
+      type="button"
+      class="button button--primary capture-button"
+      data-capture-document
+      (click)="captureDocument()"
+    >
+      Capturar documento
+    </button>
+  } @else if (capturing()) {
+    <p class="guidance-message" role="status">Preparando la foto del documento…</p>
+  }
+
+  <p class="guidance-note">
+    Estas comprobaciones del navegador solo ayudan a encuadrar la imagen. No comparan identidades ni
+    determinan la validación final.
+  </p>
+</div>
+
+@if (rejectionVisible()) {
+  <div class="dialog-backdrop" (click)="dismissRejection()">
+    <section
+      class="rejection-dialog"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="document-rejection-title"
+      aria-describedby="document-rejection-description document-rejection-reasons"
+      (click)="$event.stopPropagation()"
+      (keydown.escape)="dismissRejection()"
+      (keydown.tab)="containRejectionFocus($event)"
+    >
+      <h2 id="document-rejection-title">Ajusta la foto del documento</h2>
+      <p id="document-rejection-description">
+        Corrige lo siguiente antes de capturarla. Estas comprobaciones son solo una guía en vivo.
+      </p>
+      <ul id="document-rejection-reasons">
+        @for (reason of rejectionReasons(); track reason) {
+          <li>{{ reason }}</li>
+        }
+      </ul>
+      <button
+        #rejectionAction
+        type="button"
+        class="button button--primary"
+        (click)="dismissRejection()"
+      >
+        Intentar de nuevo
+      </button>
+    </section>
+  </div>
+}
+
+@if (technicalFailure(); as failure) {
+  <div class="dialog-backdrop">
+    <section
+      class="rejection-dialog"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="document-technical-title"
+      aria-describedby="document-technical-description"
+      (keydown.escape)="dismissTechnicalFailure()"
+      (keydown.tab)="containTechnicalFailureFocus($event)"
+    >
+      <h2 id="document-technical-title">No se pudo preparar la foto</h2>
+      <p id="document-technical-description">{{ failure }}</p>
+      <button
+        #technicalRecoveryAction
+        type="button"
+        class="button button--primary"
+        data-retry-document-capture
+        (click)="dismissTechnicalFailure()"
+      >
+        Intentar de nuevo
+      </button>
+    </section>
+  </div>
+}

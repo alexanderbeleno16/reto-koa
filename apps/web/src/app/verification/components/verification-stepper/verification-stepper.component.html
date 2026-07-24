@@ -1,0 +1,24 @@
+<nav aria-label="Progreso de la verificación">
+  <ol class="step-list">
+    @for (step of steps(); track step.id; let index = $index) {
+      <li
+        class="step"
+        data-step
+        [attr.data-status]="step.status"
+        [attr.aria-current]="step.status === 'active' ? 'step' : null"
+      >
+        <span class="step__marker" aria-hidden="true">
+          @if (step.status === 'completed') {
+            <svg viewBox="0 0 24 24">
+              <path d="m5 12 4 4L19 6" />
+            </svg>
+          } @else {
+            {{ index + 1 }}
+          }
+        </span>
+        <span class="step__label">{{ step.label }}</span>
+        <span class="visually-hidden">{{ statusLabel(step.status) }}</span>
+      </li>
+    }
+  </ol>
+</nav>

@@ -1,0 +1,135 @@
+@use '../../../../styles/tokens';
+
+:host {
+  display: block;
+}
+
+.step-list {
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  color: var(--koa-step-muted);
+  text-align: center;
+
+  &:not(:last-child)::after {
+    position: absolute;
+    top: 1.25rem;
+    left: calc(50% + 1.7rem);
+    width: calc(100% - 3.4rem);
+    height: 2px;
+    background: var(--koa-border);
+    content: '';
+  }
+}
+
+.step__marker {
+  z-index: 1;
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border: 1px solid var(--koa-step-border);
+  border-radius: 50%;
+  background: var(--koa-white);
+  color: var(--koa-slate);
+  font-weight: 800;
+  transition:
+    transform 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease;
+
+  svg {
+    width: 1.25rem;
+    fill: none;
+    stroke: currentcolor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2.5;
+  }
+}
+
+.step__label {
+  max-width: 5.25rem;
+  font-size: clamp(0.68rem, 2.8vw, 0.84rem);
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.step[data-status='active'] {
+  color: var(--koa-navy);
+
+  .step__marker {
+    border-color: var(--koa-navy);
+    background: var(--koa-navy);
+    color: var(--koa-white);
+    transform: scale(1.05);
+  }
+}
+
+.step[data-status='completed'] {
+  color: var(--koa-navy);
+
+  .step__marker {
+    border-color: var(--koa-mint);
+    background: var(--koa-mint);
+    color: var(--koa-navy);
+  }
+}
+
+@media (min-width: tokens.$desktop-breakpoint) {
+  .step-list {
+    grid-template-columns: 1fr;
+    gap: 0.85rem;
+  }
+
+  .step {
+    grid-template-columns: 2.75rem 1fr;
+    justify-items: start;
+    min-height: 4.75rem;
+    padding: 0.75rem 1rem;
+    border-left: 4px solid transparent;
+    border-radius: 0 1.5rem 1.5rem 0;
+    text-align: left;
+
+    &:not(:last-child)::after {
+      top: 3.4rem;
+      left: 2.34rem;
+      width: 2px;
+      height: 2.4rem;
+    }
+  }
+
+  .step__marker {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .step__label {
+    align-self: center;
+    max-width: none;
+    font-size: 1rem;
+  }
+
+  .step[data-status='active'] {
+    border-left-color: var(--koa-mint);
+    background: var(--koa-step-active-surface);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step__marker {
+    transition: none;
+  }
+}

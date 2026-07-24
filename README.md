@@ -4,11 +4,18 @@ Minimal polyglot monorepo scaffold for an Angular web application, a FastAPI ser
 
 ## Current boundary
 
-- `apps/web` is an empty Angular 22 standalone shell with routing.
+- `apps/web` is an Angular 22 standalone identity-verification shell. It
+  implements the guarded four-step UI model, responsive KOA visual system,
+  camera-permission gate, local MediaPipe guidance, and in-memory JPEG capture
+  for the selfie and document-photo steps. Steps 1–3 retain both captured
+  `Blob` values and the selected document type; Step 4 remains an honest
+  comparison-pending placeholder and no data is submitted to a server.
 - `apps/api` exposes only `GET /api/v1/health`; this endpoint reports API
   liveness, not aggregate CompreFace readiness.
 - CompreFace is self-hosted but is **not integrated with the API yet**.
-- No camera, document capture, face-verification adapter, or placeholder biometric result is implemented.
+- Server-side photo acceptance, liveness detection, face verification, and
+  biometric result states are not implemented yet. The live selfie and
+  document checks are browser capture guidance, not final verification.
 
 `GET /api/v1/health` is the only application-defined endpoint. FastAPI still
 provides its framework-generated `/docs` and `/openapi.json` routes on the
@@ -27,14 +34,26 @@ those routes are not publicly exposed through the gateway.
 
 ## Current dependencies
 
-- Web: Angular framework, router, RxJS, and build/test tooling.
+- Web: Angular standalone components and signals, browser-native camera APIs,
+  RxJS, `@mediapipe/tasks-vision`, a local official BlazeFace short-range
+  model, and build/test tooling. No external font or network-hosted camera
+  runtime is required.
 - API runtime: `fastapi[standard]`.
 - API development: pytest, HTTPX for project-owned tests and gateway smoke,
   Ruff, mypy, and coverage tooling.
 
-MediaPipe, OpenCV, NumPy, configuration adapters, and other planned stack
-dependencies are intentionally not declared for the current health-only
-scaffold. They return alongside their adapters under failing tests, not before.
+The Angular asset pipeline copies all six MediaPipe WASM loader/binary variants
+for browser compatibility; MediaPipe selects only one variant at runtime. This
+keeps inference local, but adds about 33.8 MB of static build assets (the
+selected runtime variant is about 11.15 MB, plus its loader and the model).
+Capture thresholds still require calibration on representative devices and
+lighting. Camera availability, browser permission prompts, autoplay policies,
+decoder support, and device performance can still prevent local capture; the
+UI reports these failures and offers a camera restart, but it cannot override
+browser or operating-system controls. Captures are downscaled to a bounded
+in-memory JPEG and are discarded on reload; this version does not upload them.
+OpenCV, NumPy, API configuration adapters, and other planned backend
+dependencies remain intentionally undeclared until failing tests require them.
 
 ## Requirements
 
@@ -53,7 +72,7 @@ On Windows PowerShell, use `npm.cmd` and `npx.cmd`; invoking the PowerShell shim
 Set-Location apps/web
 npm.cmd ci
 npm.cmd run build
-npm.cmd test -- --watch=false
+npm.cmd run test:ci
 
 # API
 Set-Location ../api

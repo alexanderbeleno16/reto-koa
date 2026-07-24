@@ -1,0 +1,214 @@
+<div
+  class="selfie-content"
+  data-selfie-content
+  [attr.inert]="rejectionVisible() || technicalFailure() !== null ? '' : null"
+>
+  <div class="camera-frame" [class.camera-frame--valid]="facePositioned()">
+    @if (stream()) {
+      <video
+        #video
+        data-camera-preview
+        [class.camera-frame__video--hidden]="previewUrl() !== null"
+        autoplay
+        muted
+        playsinline
+        aria-label="Cámara en vivo para la selfie"
+        (loadedmetadata)="handleVideoReady()"
+      ></video>
+    }
+    @if (previewUrl(); as preview) {
+      <img
+        class="camera-frame__preview"
+        [src]="preview"
+        alt="Vista previa de la selfie capturada"
+      />
+    }
+
+    @if (previewUrl() === null) {
+      <div class="camera-frame__oval" aria-hidden="true">
+        <svg viewBox="0 0 48 48">
+          <path d="M16 20a8 8 0 1 0 16 0 8 8 0 0 0-16 0Z" />
+          <path d="M10 40c1.7-7 6.4-11 14-11s12.3 4 14 11" />
+        </svg>
+      </div>
+    }
+
+    <p class="camera-frame__label" aria-live="polite">
+      @switch (detectorStatus()) {
+        @case ('loading') {
+          Cargando guía en vivo
+        }
+        @case ('ready') {
+          <span class="status-dot" aria-hidden="true"></span>
+          {{ previewUrl() === null ? 'Cámara en vivo' : 'Selfie capturada' }}
+        }
+        @case ('error') {
+          Guía no disponible
+        }
+        @default {
+          Vista previa de la cámara
+        }
+      }
+    </p>
+  </div>
+
+  <p
+    class="visually-hidden"
+    data-guidance-status
+    role="status"
+    aria-live="polite"
+    aria-atomic="true"
+  >
+    {{ guidanceStatusAnnouncement() }}
+  </p>
+
+  <canvas #analysisCanvas class="analysis-canvas" aria-hidden="true"></canvas>
+
+  @if (detectorError(); as error) {
+    <p class="guidance-message guidance-message--error" role="alert">{{ error }}</p>
+    @if (playbackFailure()) {
+      <button
+        #cameraRecoveryAction
+        type="button"
+        class="button button--secondary retry-guidance"
+        data-reacquire-camera
+        (click)="requestCameraRecovery()"
+      >
+        Reiniciar cámara
+      </button>
+    } @else {
+      <button
+        type="button"
+        class="button button--secondary retry-guidance"
+        data-retry-guidance
+        (click)="retryGuidance()"
+      >
+        Reintentar guía
+      </button>
+    }
+  } @else if (detectorStatus() === 'loading') {
+    <p class="guidance-message" role="status">Preparando la guía en vivo…</p>
+  }
+
+  <ul class="quality-list" aria-label="Guía en vivo sobre la calidad de la foto">
+    <li [class.quality-list__item--passed]="guidance().lighting.passed">
+      <span class="quality-list__indicator" aria-hidden="true"></span>
+      <span class="quality-list__copy">
+        <span>Buena iluminación</span>
+        <small>{{ guidance().lighting.passed ? 'Listo' : guidance().lighting.reason }}</small>
+      </span>
+    </li>
+    <li [class.quality-list__item--passed]="guidance().face.passed">
+      <span class="quality-list__indicator" aria-hidden="true"></span>
+      <span class="quality-list__copy">
+        <span>Rostro detectado y ubicado</span>
+        <small>{{ guidance().face.passed ? 'Listo' : guidance().face.reason }}</small>
+      </span>
+    </li>
+    <li [class.quality-list__item--passed]="guidance().sharpness.passed">
+      <span class="quality-list__indicator" aria-hidden="true"></span>
+      <span class="quality-list__copy">
+        <span>Imagen nítida</span>
+        <small>{{ guidance().sharpness.passed ? 'Listo' : guidance().sharpness.reason }}</small>
+      </span>
+    </li>
+  </ul>
+
+  @if (previewUrl() !== null) {
+    <div class="capture-actions">
+      <button
+        #retakeAction
+        type="button"
+        class="button button--secondary"
+        data-retake-selfie
+        (click)="retake()"
+      >
+        Volver a tomar
+      </button>
+      <button
+        type="button"
+        class="button button--primary"
+        data-continue-selfie
+        (click)="continueWithSelfie()"
+      >
+        Continuar
+      </button>
+    </div>
+  } @else if (captureReady()) {
+    <button
+      #captureAction
+      type="button"
+      class="button button--primary capture-button"
+      data-capture-selfie
+      (click)="captureSelfie()"
+    >
+      Capturar selfie
+    </button>
+  } @else if (capturing()) {
+    <p class="guidance-message" role="status">Preparando tu selfie…</p>
+  }
+
+  <p class="guidance-note">
+    Estas comprobaciones en vivo solo te ayudan a encuadrar la selfie. No confirman tu identidad ni
+    la calidad final de la imagen.
+  </p>
+</div>
+
+@if (rejectionVisible()) {
+  <div class="dialog-backdrop" (click)="dismissRejection()">
+    <section
+      class="rejection-dialog"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="selfie-rejection-title"
+      aria-describedby="selfie-rejection-description selfie-rejection-reasons"
+      (click)="$event.stopPropagation()"
+      (keydown.escape)="dismissRejection()"
+      (keydown.tab)="containRejectionFocus($event)"
+    >
+      <h2 id="selfie-rejection-title">Ajusta tu selfie</h2>
+      <p id="selfie-rejection-description">
+        Corrige lo siguiente antes de capturarla. Estas comprobaciones son solo una guía en vivo.
+      </p>
+      <ul id="selfie-rejection-reasons">
+        @for (reason of rejectionReasons(); track reason) {
+          <li>{{ reason }}</li>
+        }
+      </ul>
+      <button
+        #rejectionAction
+        type="button"
+        class="button button--primary"
+        (click)="dismissRejection()"
+      >
+        Intentar de nuevo
+      </button>
+    </section>
+  </div>
+}
+
+@if (technicalFailure(); as failure) {
+  <div class="dialog-backdrop">
+    <section
+      class="rejection-dialog"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="selfie-technical-title"
+      aria-describedby="selfie-technical-description"
+      (keydown.escape)="dismissTechnicalFailure()"
+      (keydown.tab)="containTechnicalFailureFocus($event)"
+    >
+      <h2 id="selfie-technical-title">No se pudo preparar la selfie</h2>
+      <p id="selfie-technical-description">{{ failure }}</p>
+      <button
+        #technicalRecoveryAction
+        type="button"
+        class="button button--primary"
+        data-retry-selfie-capture
+        (click)="dismissTechnicalFailure()"
+      >
+        Intentar de nuevo
+      </button>
+    </section>
+  </div>
+}
