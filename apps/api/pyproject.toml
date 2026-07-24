@@ -5,11 +5,16 @@ description = "HTTP API for the identity verification challenge."
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi[standard]",
+    "httpx>=0.28.1",
+    "numpy>=2.5.1",
+    "opencv-python-headless>=5.0.0.93",
+    "pillow>=12.3.0",
+    "pydantic-settings>=2.14.2",
+    "python-multipart>=0.0.32",
 ]
 
 [dependency-groups]
 dev = [
-    "httpx",
     "mypy",
     "pytest",
     "pytest-asyncio",

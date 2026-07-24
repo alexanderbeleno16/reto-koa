@@ -10,25 +10,22 @@ Minimal polyglot monorepo scaffold for an Angular web application, a FastAPI ser
   for the selfie and document-photo steps. Steps 1–3 retain both captured
   `Blob` values and the selected document type; Step 4 remains an honest
   comparison-pending placeholder and no data is submitted to a server.
-- `apps/api` exposes only `GET /api/v1/health`; this endpoint reports API
-  liveness, not aggregate CompreFace readiness.
-- CompreFace is self-hosted but is **not integrated with the API yet**.
-- Server-side photo acceptance, liveness detection, face verification, and
-  biometric result states are not implemented yet. The live selfie and
-  document checks are browser capture guidance, not final verification.
+- `apps/api` exposes `GET /api/v1/health` and a bounded
+  `POST /api/v1/verifications` multipart boundary for server-side image
+  validation and CompreFace 1:1 comparison. Health still reports API liveness,
+  not aggregate CompreFace readiness.
+- The Angular flow does not submit its captures to that endpoint yet. Browser
+  checks remain capture guidance rather than liveness or identity verification.
 
-`GET /api/v1/health` is the only application-defined endpoint. FastAPI still
-provides its framework-generated `/docs` and `/openapi.json` routes on the
-internal API service; the current Nginx configuration proxies only `/api/`, so
-those routes are not publicly exposed through the gateway.
+FastAPI still provides its framework-generated `/docs` and `/openapi.json`
+routes on the internal API service; the current Nginx configuration proxies
+only `/api/`, so those routes are not publicly exposed through the gateway.
 
 ## Architecture direction
 
 - Angular owns transient UI and capture-flow state.
-- The future FastAPI verification use case depends on small ports, not directly
-  on computer-vision or face-matching libraries.
-- OpenCV and CompreFace return as outbound adapters when RED tests require their
-  behavior.
+- The FastAPI verification use case depends on small image-validation and
+  face-verification ports. OpenCV and CompreFace remain isolated adapters.
 - Repositories, an ORM, and full Clean Architecture layers stay out until real
   persistence or additional use cases justify them.
 
@@ -38,9 +35,9 @@ those routes are not publicly exposed through the gateway.
   RxJS, `@mediapipe/tasks-vision`, a local official BlazeFace short-range
   model, and build/test tooling. No external font or network-hosted camera
   runtime is required.
-- API runtime: `fastapi[standard]`.
-- API development: pytest, HTTPX for project-owned tests and gateway smoke,
-  Ruff, mypy, and coverage tooling.
+- API runtime: `fastapi[standard]`, HTTPX, headless OpenCV, NumPy, Pillow,
+  pydantic-settings, and python-multipart.
+- API development: pytest, Ruff, mypy, and coverage tooling.
 
 The Angular asset pipeline copies all six MediaPipe WASM loader/binary variants
 for browser compatibility; MediaPipe selects only one variant at runtime. This
@@ -51,9 +48,8 @@ lighting. Camera availability, browser permission prompts, autoplay policies,
 decoder support, and device performance can still prevent local capture; the
 UI reports these failures and offers a camera restart, but it cannot override
 browser or operating-system controls. Captures are downscaled to a bounded
-in-memory JPEG and are discarded on reload; this version does not upload them.
-OpenCV, NumPy, API configuration adapters, and other planned backend
-dependencies remain intentionally undeclared until failing tests require them.
+in-memory JPEG and are discarded on reload; the Angular flow does not upload
+them yet.
 
 ## Requirements
 
@@ -87,8 +83,9 @@ The dependency lockfiles are `apps/web/package-lock.json` and `apps/api/uv.lock`
 
 ## Docker Compose
 
-Copy `.env.example` to `.env` and set a unique, non-default
-`COMPREFACE_POSTGRES_PASSWORD`. Compose rejects a missing or blank password.
+Copy `.env.example` to `.env`, set a unique, non-default
+`COMPREFACE_POSTGRES_PASSWORD`, and add the VERIFY service
+`COMPREFACE_API_KEY`. Compose rejects either missing or blank secret.
 Then run:
 
 ```powershell
@@ -117,8 +114,27 @@ when provisioning is complete:
 docker compose --profile setup stop compreface-fe
 ```
 
-The current API does not read that key yet. CompreFace-aware readiness will be
-added with the future adapter; API startup intentionally remains independent.
+The API settings load without a key, preserving the liveness contract for
+direct development; verification then returns a normalized configuration
+error. Compose requires the key before starting the integrated stack.
+
+`.env.example` lists the verification request/file limits, dimensions, quality
+thresholds, detector confidence, phase timeouts, end-to-end CompreFace
+deadline, and maximum response size. The default total request limit is 11 MiB:
+enough for two 5 MiB images plus multipart overhead, and equal to Nginx
+`client_max_body_size`. Keep those two values synchronized when rebuilding the
+gateway. Nginx streams API bodies without request buffering; the API rejects
+an oversized declared `Content-Length` before multipart parsing. A chunked
+request can begin multipart parsing, but the ASGI limit interrupts it as soon
+as the cumulative body exceeds the configured maximum; the request-local
+parser then immediately closes every partial in-memory upload buffer. Accepted
+images are orientation-normalized and re-encoded without EXIF or other source
+metadata before CompreFace receives them.
+
+The default `COMPREFACE_SIMILARITY_THRESHOLD=0.5` is only a configurable,
+provisional starting point. It requires calibration against a representative,
+consented evaluation set and documented false-accept/false-reject tradeoffs.
+Crossing that threshold does not by itself establish identity or liveness.
 
 CompreFace startup is heavy: its core health check allows a 75-second cold-start
 period before bounded retries. The upstream API and admin images are opaque
