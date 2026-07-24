@@ -56,25 +56,28 @@
         <span class="result-card__outcome-icon" aria-hidden="true">!</span>
         <h2 id="verification-error-title">No se pudo completar la verificación</h2>
         <p>{{ view.message }}</p>
-        @if (view.retryable) {
+        <div
+          class="result-card__actions"
+          role="group"
+          aria-label="Acciones de recuperación"
+        >
+          <button
+            type="button"
+            class="result-card__action result-card__action--secondary"
+            data-restart-verification
+            (click)="restart.emit()"
+          >
+            Reiniciar verificación
+          </button>
           <button
             type="button"
             class="result-card__action"
             data-retry-verification
             (click)="retry.emit()"
           >
-            Reintentar verificación
+            Intentar nuevamente
           </button>
-        } @else {
-          <button
-            type="button"
-            class="result-card__action"
-            data-restart-verification
-            (click)="restart.emit()"
-          >
-            Reiniciar verificación
-          </button>
-        }
+        </div>
       </section>
     }
   }

@@ -14,6 +14,12 @@ from .models import (
 )
 from .settings import VerificationSettings
 
+_MEDIA_TYPE_EXTENSIONS = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+}
+
 
 class HttpxCompreFaceAdapter:
     def __init__(
@@ -62,12 +68,12 @@ class HttpxCompreFaceAdapter:
                         },
                         files={
                             "source_image": (
-                                "selfie",
+                                _safe_filename("selfie", selfie.media_type),
                                 selfie.content,
                                 selfie.media_type,
                             ),
                             "target_image": (
-                                "document",
+                                _safe_filename("document", document.media_type),
                                 document.content,
                                 document.media_type,
                             ),
@@ -90,6 +96,17 @@ class HttpxCompreFaceAdapter:
         except (UnicodeDecodeError, ValueError):
             raise _invalid_response() from None
         return _parse_response(payload)
+
+
+def _safe_filename(stem: str, media_type: str) -> str:
+    try:
+        extension = _MEDIA_TYPE_EXTENSIONS[media_type]
+    except KeyError:
+        raise InvalidDependencyResponseError(
+            "unsupported_validated_image_type",
+            "El formato de imagen validado no es compatible con el servicio de verificación.",
+        ) from None
+    return f"{stem}.{extension}"
 
 
 def _raise_for_status(response: httpx.Response) -> None:

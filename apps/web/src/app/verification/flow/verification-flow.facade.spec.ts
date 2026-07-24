@@ -158,14 +158,30 @@ describe('VerificationFlowFacade', () => {
     expect(facade.verificationResult()).toEqual({ status: 'pending' });
   });
 
-  it('blocks retry for non-retryable errors and restart clears the journey', () => {
-    enterDocumentStep();
-    facade.completeDocument(new Blob(['document']));
+  it('explicitly retries a non-retryable error with retained Blobs and blocks duplicate submit', () => {
+    const selfie = enterDocumentStep();
+    const document = new Blob(['document'], { type: 'image/png' });
+    facade.completeDocument(document);
     client.responses[0].error(new VerificationApiError('INVALID_IMAGE', 'Invalid', false));
 
-    expect(facade.retryVerification()).toBe(false);
-    expect(client.requests).toHaveLength(1);
+    expect(facade.retryVerification()).toBe(true);
+    expect(client.requests).toHaveLength(2);
+    expect(client.requests[1]).toEqual({
+      selfie,
+      document,
+      documentType: DocumentType.Carne,
+    });
+    expect(facade.capturedSelfie()).toBe(selfie);
+    expect(facade.capturedDocument()).toBe(document);
+    expect(facade.verificationResult()).toEqual({ status: 'pending' });
 
+    expect(facade.retryVerification()).toBe(false);
+    expect(client.requests).toHaveLength(2);
+  });
+
+  it('restart clears the journey and retained captures', () => {
+    enterDocumentStep();
+    facade.completeDocument(new Blob(['document']));
     facade.restartVerification();
 
     expect(facade.currentStep()).toBe('selfie');

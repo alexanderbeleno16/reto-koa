@@ -84,6 +84,73 @@ async def test_sends_exact_contract_and_parses_success() -> None:
     assert calls == 1
 
 
+@pytest.mark.parametrize(
+    ("media_type", "extension"),
+    [
+        ("image/jpeg", "jpg"),
+        ("image/png", "png"),
+        ("image/webp", "webp"),
+    ],
+)
+async def test_sends_safe_filenames_with_extensions_derived_from_media_type(
+    media_type: str,
+    extension: str,
+) -> None:
+    selfie = ValidatedImage(b"selfie-bytes", media_type, 100, 100)
+    document = ValidatedImage(b"document-bytes", media_type, 100, 100)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = request.content
+        assert (
+            f'name="source_image"; filename="selfie.{extension}"'.encode() in body
+        )
+        assert (
+            f'name="target_image"; filename="document.{extension}"'.encode() in body
+        )
+        assert body.count(f"Content-Type: {media_type}".encode()) == 2
+        return httpx.Response(
+            200,
+            stream=SlowByteStream(
+                [
+                    json.dumps(
+                        {
+                            "result": [
+                                {
+                                    "source_image_face": {},
+                                    "face_matches": [{"similarity": 0.75}],
+                                }
+                            ]
+                        }
+                    ).encode()
+                ]
+            ),
+        )
+
+    await HttpxCompreFaceAdapter(
+        settings(), transport=httpx.MockTransport(handler)
+    ).verify(selfie, document)
+
+
+async def test_rejects_unsupported_validated_media_type_before_transport() -> None:
+    calls = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(500)
+
+    unsupported_selfie = ValidatedImage(b"selfie-bytes", "image/gif", 100, 100)
+    adapter = HttpxCompreFaceAdapter(
+        settings(), transport=httpx.MockTransport(handler)
+    )
+
+    with pytest.raises(InvalidDependencyResponseError) as captured:
+        await adapter.verify(unsupported_selfie, DOCUMENT)
+
+    assert captured.value.code == "unsupported_validated_image_type"
+    assert calls == 0
+
+
 @pytest.mark.parametrize("status", [401, 429, 500, 503])
 async def test_maps_unavailable_statuses_without_retry(status: int) -> None:
     calls = 0

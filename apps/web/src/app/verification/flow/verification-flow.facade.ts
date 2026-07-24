@@ -84,7 +84,7 @@ export class VerificationFlowFacade implements OnDestroy {
 
   retryVerification(): boolean {
     const currentRequest = this.verificationRequestState();
-    if (currentRequest.status !== 'error' || !currentRequest.retryable) {
+    if (currentRequest.status !== 'error') {
       return false;
     }
 
@@ -176,9 +176,8 @@ export class VerificationFlowFacade implements OnDestroy {
     this.verificationRequestState.set({
       status: 'error',
       code: verificationError.code,
-      message: verificationError.retryable
-        ? 'No pudimos completar la verificación. Intenta de nuevo.'
-        : 'No pudimos procesar las imágenes. Reinicia la verificación para capturarlas nuevamente.',
+      message:
+        'No pudimos completar la verificación. Puedes intentar nuevamente con estas imágenes o reiniciar para capturarlas de nuevo.',
       retryable: verificationError.retryable,
     });
   }

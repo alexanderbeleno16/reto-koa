@@ -492,7 +492,7 @@ describe('VerificationPageComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('80 %');
   });
 
-  it('wires explicit retry to the retained captures without recapturing', async () => {
+  it('wires manual retry for a non-retryable error to the retained captures', async () => {
     const acquired = createStream();
     const fixture = await render(
       createNavigator(createPermissionStatus('granted'), {
@@ -505,9 +505,13 @@ describe('VerificationPageComponent', () => {
     fixture.componentInstance.completeDocument(documentBlob);
     fixture.detectChanges();
     verificationClient.responses[0].error(
-      new VerificationApiError('DEPENDENCY_UNAVAILABLE', 'Unavailable', true),
+      new VerificationApiError('INVALID_IMAGE', 'Invalid', false),
     );
     fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-restart-verification]')).not.toBeNull();
+    expect(fixture.componentInstance.flow.capturedSelfie()).not.toBeNull();
+    expect(fixture.componentInstance.flow.capturedDocument()).toBe(documentBlob);
 
     (fixture.nativeElement.querySelector('[data-retry-verification]') as HTMLButtonElement).click();
     fixture.detectChanges();

@@ -95,7 +95,7 @@ describe('VerificationResultComponent', () => {
     expect(icon?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('offers only explicit retry and moves focus to the new pending status', async () => {
+  it('offers restart and explicit retry, then moves focus to the new pending status', async () => {
     const retry = vi.fn();
     fixture.componentInstance.retry.subscribe(() => {
       retry();
@@ -109,10 +109,14 @@ describe('VerificationResultComponent', () => {
     });
     const alert = element.querySelector('[data-verification-state="error"]');
     const action = element.querySelector('[data-retry-verification]') as HTMLButtonElement;
+    const restart = element.querySelector('[data-restart-verification]') as HTMLButtonElement;
+    const actions = element.querySelector('.result-card__actions') as HTMLElement;
 
     expect(alert?.getAttribute('role')).toBe('alert');
-    expect(element.querySelector('[data-restart-verification]')).toBeNull();
-    expect(accessibleName(action, element)).toBe('Reintentar verificación');
+    expect(actions.getAttribute('role')).toBe('group');
+    expect(accessibleName(actions, element)).toBe('Acciones de recuperación');
+    expect(accessibleName(restart, element)).toBe('Reiniciar verificación');
+    expect(accessibleName(action, element)).toBe('Intentar nuevamente');
 
     action.click();
     fixture.detectChanges();
@@ -124,22 +128,31 @@ describe('VerificationResultComponent', () => {
     );
   });
 
-  it('offers restart instead of retry for a non-retryable error', () => {
+  it('emits restart and manual retry for a non-retryable error', () => {
     const restart = vi.fn();
+    const retry = vi.fn();
     fixture.componentInstance.restart.subscribe(restart);
+    fixture.componentInstance.retry.subscribe(retry);
     const element = render({
       status: 'error',
       code: 'INVALID_IMAGE',
       message: 'No pudimos procesar las imágenes.',
       retryable: false,
     });
-    const action = element.querySelector('[data-restart-verification]') as HTMLButtonElement;
+    const restartAction = element.querySelector(
+      '[data-restart-verification]',
+    ) as HTMLButtonElement;
+    const retryAction = element.querySelector(
+      '[data-retry-verification]',
+    ) as HTMLButtonElement;
 
-    expect(element.querySelector('[data-retry-verification]')).toBeNull();
-    expect(accessibleName(action, element)).toBe('Reiniciar verificación');
+    expect(accessibleName(restartAction, element)).toBe('Reiniciar verificación');
+    expect(accessibleName(retryAction, element)).toBe('Intentar nuevamente');
 
-    action.click();
+    restartAction.click();
+    retryAction.click();
 
     expect(restart).toHaveBeenCalledOnce();
+    expect(retry).toHaveBeenCalledOnce();
   });
 });

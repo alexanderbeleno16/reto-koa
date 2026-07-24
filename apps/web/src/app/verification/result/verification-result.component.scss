@@ -103,11 +103,17 @@
   line-height: 1.5;
 }
 
+.result-card__actions {
+  display: grid;
+  gap: 0.75rem;
+  width: min(100%, 28rem);
+  margin: 1.5rem auto 0;
+}
+
 .result-card__action {
   min-height: 3.25rem;
-  margin-top: 1.5rem;
   padding: 0.75rem 1.5rem;
-  border: 0;
+  border: 2px solid var(--koa-mint);
   border-radius: 0.65rem;
   background: var(--koa-mint);
   color: var(--koa-navy);
@@ -120,6 +126,10 @@
   }
 }
 
+.result-card__action--secondary {
+  background: var(--koa-white);
+}
+
 @keyframes result-spin {
   to {
     transform: rotate(1turn);
@@ -128,6 +138,10 @@
 
 @media (min-width: 40rem) {
   .result-card__details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .result-card__actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

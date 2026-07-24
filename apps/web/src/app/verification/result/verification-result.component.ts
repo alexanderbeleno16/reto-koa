@@ -30,7 +30,6 @@ type VerificationResultPresentation =
   | {
       readonly kind: 'error';
       readonly message: string;
-      readonly retryable: boolean;
     };
 
 @Component({
@@ -52,7 +51,6 @@ export class VerificationResultComponent {
       return {
         kind: 'error',
         message: state.message,
-        retryable: state.retryable,
       };
     }
     return {
