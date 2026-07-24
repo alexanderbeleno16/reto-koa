@@ -1,197 +1,479 @@
-# Identity verification challenge
+# KOA Verify
 
-Minimal polyglot monorepo scaffold for an Angular web application, a FastAPI service, and a local CompreFace 1.2.0 stack.
+Aplicación web de validación de identidad desarrollada para un reto técnico. El
+flujo captura una selfie en vivo, permite capturar o cargar la fotografía de un
+documento y compara ambos rostros mediante CompreFace.
 
-## Current boundary
+> **Alcance:** es un prototipo funcional y autohospedado. Las comprobaciones del
+> navegador ayudan a encuadrar la captura, pero no implementan prueba de vida ni
+> constituyen una validación absoluta de identidad.
 
-- `apps/web` is an Angular 22 standalone identity-verification shell. It
-  implements the guarded four-step UI model, responsive KOA visual system,
-  camera-permission gate, local MediaPipe guidance, and in-memory JPEG capture
-  for the selfie and document-photo steps. Completing Step 3 advances to Step 4
-  and automatically submits both captured `Blob` values and the selected
-  document type to the API for verification.
-- `apps/api` exposes `GET /api/v1/health` and a bounded
-  `POST /api/v1/verifications` multipart boundary for server-side image
-  validation and CompreFace 1:1 comparison. Health still reports API liveness,
-  not aggregate CompreFace readiness.
-- Step 4 reports the pending, match, no-match, or normalized error state.
-  Browser checks remain capture guidance rather than liveness or identity
-  verification.
+## Inicio rápido: despliegue 100 % Docker
 
-FastAPI still provides its framework-generated `/docs` and `/openapi.json`
-routes on the internal API service; the current Nginx configuration proxies
-only `/api/`, so those routes are not publicly exposed through the gateway.
+### Requisitos
 
-## Architecture direction
+- Docker Desktop con Docker Compose v2.
+- Al menos **6 GiB** asignados a Docker; se recomiendan **8 GiB**.
+- Un navegador con cámara. En local, ingrese por `127.0.0.1` o `localhost`.
 
-- Angular owns transient UI and capture-flow state.
-- The FastAPI verification use case depends on small image-validation and
-  face-verification ports. OpenCV and CompreFace remain isolated adapters.
-- Repositories, an ORM, and full Clean Architecture layers stay out until real
-  persistence or additional use cases justify them.
+Node.js, Python y CompreFace no deben instalarse en el equipo para ejecutar el
+despliegue Docker.
 
-## Current dependencies
+### 1. Preparar la configuración
 
-- Web: Angular standalone components and signals, browser-native camera APIs,
-  RxJS, `@mediapipe/tasks-vision`, a local official BlazeFace short-range
-  model, and build/test tooling. No external font or network-hosted camera
-  runtime is required.
-- API runtime: `fastapi[standard]`, HTTPX, headless OpenCV, NumPy, Pillow,
-  pydantic-settings, and python-multipart.
-- API development: pytest, Ruff, mypy, and coverage tooling.
-
-The Angular asset pipeline copies all six MediaPipe WASM loader/binary variants
-for browser compatibility; MediaPipe selects only one variant at runtime. This
-keeps inference local, but adds about 33.8 MB of static build assets (the
-selected runtime variant is about 11.15 MB, plus its loader and the model).
-Capture thresholds still require calibration on representative devices and
-lighting. Camera availability, browser permission prompts, autoplay policies,
-decoder support, and device performance can still prevent local capture; the
-UI reports these failures and offers a camera restart, but it cannot override
-browser or operating-system controls. Captures are downscaled to a bounded
-in-memory JPEG, uploaded only when Step 4 begins, and never persisted by
-Angular; restarting the flow or reloading the page discards them.
-
-## Requirements
-
-- Node.js `22.22.3` and npm `10.9.8`
-- uv `0.8.17` with uv-managed CPython `3.12.11`
-- Docker Desktop with at least **6 GiB** allocated to Docker; **8 GiB is recommended**
-
-The memory recommendation comes from the isolated CompreFace spike documented in [`docs/compreface-spike.md`](docs/compreface-spike.md).
-
-On Windows PowerShell, use `npm.cmd` and `npx.cmd`; invoking the PowerShell shims can be blocked by the machine's execution policy. Do not weaken that policy.
-
-## Local development
-
-Install the host dependencies and run the deterministic checks from the
-repository root:
-
-```powershell
-# Web
-Set-Location apps/web
-npm.cmd ci
-npm.cmd run build
-npm.cmd run test:ci
-
-# API
-Set-Location ../api
-uv sync --python 3.12.11 --all-groups
-uv run --frozen --no-sync ruff check .
-uv run --frozen --no-sync mypy app
-uv run --frozen --no-sync pytest
-```
-
-Run the API and Angular development server in separate PowerShell terminals,
-starting each terminal at the repository root:
-
-```powershell
-# API terminal
-Set-Location apps/api
-uv run --frozen --no-sync fastapi dev app/main.py --host 127.0.0.1 --port 8001
-```
-
-```powershell
-# Web terminal
-Set-Location apps/web
-npm.cmd start
-```
-
-The Angular development proxy sends nested `/api/**` requests, including
-`/api/v1/verifications`, to `http://127.0.0.1:8001`. It is only a local
-`ng serve` setting; Docker Compose and Nginx keep using the API container's
-internal port 8000. Angular reads `apps/web/proxy.conf.json` when the
-development server starts, so after any proxy configuration change, stop the
-existing process with `Ctrl+C` and run `npm.cmd start` again.
-
-The dependency lockfiles are `apps/web/package-lock.json` and `apps/api/uv.lock`.
-
-## Docker Compose
-
-For a first-time CompreFace installation, copy the environment template and
-set a unique, non-default `COMPREFACE_POSTGRES_PASSWORD`. Leave
-`COMPREFACE_API_KEY` blank until CompreFace generates it:
+Desde la raíz del repositorio:
 
 ```powershell
 Copy-Item .env.example .env
-# Edit .env and set COMPREFACE_POSTGRES_PASSWORD before continuing.
+```
+
+Edite `.env` y asigne un valor único a
+`COMPREFACE_POSTGRES_PASSWORD`. Deje `COMPREFACE_API_KEY` vacío durante el
+primer aprovisionamiento.
+
+Valide la composición antes de crear contenedores:
+
+```powershell
+docker compose config --quiet
+```
+
+### 2. Aprovisionar CompreFace por primera vez
+
+Inicie únicamente el perfil de configuración:
+
+```powershell
 docker compose --profile setup up -d --wait --wait-timeout 180 compreface-fe
 ```
 
-The opt-in setup UI is available only on the loopback interface at
-`http://127.0.0.1:18000`. Create the first account, create an application, add
-a `VERIFICATION` service, and paste its generated key into
-`COMPREFACE_API_KEY` in `.env`. Then stop the setup UI and start the full stack:
+Abra `http://127.0.0.1:18000` —puerto predeterminado; si modificó
+`COMPREFACE_SETUP_PORT`, use ese valor— y complete estos pasos:
+
+1. Cree la primera cuenta local.
+2. Cree una aplicación, por ejemplo `KOA Verify`.
+3. Agregue un servicio de tipo **VERIFICATION**.
+4. Copie la API key generada.
+5. Guárdela en `COMPREFACE_API_KEY` dentro de `.env`.
+
+La cuenta se crea desde la interfaz de CompreFace. El proyecto no requiere
+variables `COMPREFACE_ADMIN_EMAIL` ni `COMPREFACE_ADMIN_PASSWORD`.
+
+### 3. Iniciar la aplicación
+
+Detenga la interfaz de aprovisionamiento y levante el stack:
 
 ```powershell
 docker compose --profile setup stop compreface-fe
 docker compose up -d --build --wait --wait-timeout 180
 ```
 
-The application is available at `http://localhost:8080` by default. Nginx
-proxies `/api/` to the internal FastAPI service, so the API liveness endpoint
-is `http://localhost:8080/api/v1/health`.
+Compruebe el estado y la ruta pública:
 
-An empty or missing `COMPREFACE_API_KEY` deliberately permits Compose
-rendering, first-time provisioning, teardown, and API liveness. It does
-**not** make biometric verification available: a verification attempt returns
-the normalized `compreface_unconfigured` dependency error until the generated
-`VERIFICATION` service key is configured. Only the web gateway is publicly
-bound; FastAPI and the default CompreFace services remain private, and the
-setup UI remains opt-in and loopback-only.
+```powershell
+docker compose ps --format "table {{.Service}}\t{{.State}}\t{{.Health}}\t{{.Publishers}}"
+curl.exe --max-time 5 --fail --silent --show-error http://127.0.0.1:8080/api/v1/health
+```
 
-Use the following direct teardown command to remove project containers and
-networks while preserving the CompreFace PostgreSQL volume:
+La aplicación queda disponible, con `APP_PORT=8080`, en:
+
+```text
+http://127.0.0.1:8080
+```
+
+En ejecuciones posteriores, si `.env` y el volumen de PostgreSQL se conservan,
+solo se necesita:
+
+```powershell
+docker compose up -d --build --wait --wait-timeout 180
+```
+
+### 4. Detener sin perder la configuración
 
 ```powershell
 docker compose --profile setup down --timeout 60 --remove-orphans
 ```
 
-The reset command below is **destructive**. It permanently deletes the
-Compose-managed PostgreSQL volume, including CompreFace accounts, applications,
-services, and API keys. Run it only when a full reprovision is intentional:
+No agregue `--volumes` al comando habitual. La siguiente variante es un
+**reinicio destructivo**: elimina la cuenta, las aplicaciones, los servicios y
+las claves almacenadas por CompreFace.
 
 ```powershell
 docker compose --profile setup down --timeout 60 --volumes --remove-orphans
 ```
 
-`.env.example` lists the verification request/file limits, dimensions, quality
-thresholds, detector confidence, phase timeouts, end-to-end CompreFace
-deadline, and maximum response size. The default total request limit is 11 MiB:
-enough for two 5 MiB images plus multipart overhead, and equal to Nginx
-`client_max_body_size`. Keep those two values synchronized when rebuilding the
-gateway. Nginx streams API bodies without request buffering; the API rejects
-an oversized declared `Content-Length` before multipart parsing. A chunked
-request can begin multipart parsing, but the ASGI limit interrupts it as soon
-as the cumulative body exceeds the configured maximum; the request-local
-parser then immediately closes every partial in-memory upload buffer. Accepted
-images are orientation-normalized and re-encoded without EXIF or other source
-metadata before CompreFace receives them.
+## Servicios y exposición
 
-The default `COMPREFACE_SIMILARITY_THRESHOLD=0.5` is only a configurable,
-provisional starting point. It requires calibration against a representative,
-consented evaluation set and documented false-accept/false-reject tradeoffs.
-Crossing that threshold does not by itself establish identity or liveness.
+En el perfil de ejecución predeterminado, solo Nginx publica un puerto del
+host. El perfil opcional `setup` agrega como única excepción la interfaz de
+CompreFace, enlazada exclusivamente a loopback. FastAPI y los demás servicios
+biométricos se mantienen dentro de redes Docker privadas.
 
-CompreFace startup is heavy: its core health check allows a 75-second cold-start
-period before bounded retries. The upstream API and admin images are opaque
-vendor images that declare no non-root user, so they still run as root on the
-internal-only network. Their Compose entrypoints remove the vendor's JDWP debug
-listener. Those Java containers did not demonstrate graceful termination in the
-spike, so use a bounded Compose stop timeout and do not interpret exit code 137
-alone as an OOM without checking `OOMKilled`.
+| Servicio | Responsabilidad | Exposición |
+| --- | --- | --- |
+| `web` | Angular compilado, Nginx y gateway `/api/` | `${APP_PORT:-8080}:80` |
+| `api` | Validación de entrada y orquestación en FastAPI | Solo redes Docker |
+| `compreface-core` | Detección facial y generación de embeddings | Interna, puerto 3000 |
+| `compreface-api` | API de verificación de CompreFace | Interna |
+| `compreface-admin` | Administración de aplicaciones y servicios | Interna |
+| `compreface-postgres-db` | Persistencia interna de CompreFace | Volumen `postgres-data` |
+| `compreface-fe` | Interfaz de aprovisionamiento | Perfil `setup`, solo `127.0.0.1:${COMPREFACE_SETUP_PORT:-18000}` |
 
-## Gateway smoke test
+`APP_PORT` controla el gateway y usa `8080` por defecto.
+`COMPREFACE_SETUP_PORT` controla la excepción local de aprovisionamiento y usa
+`18000` por defecto.
 
-The normal API tests do not require Docker. The explicit smoke test verifies the
-public `/api/v1/health` route through Nginx:
+Las redes cumplen funciones separadas:
+
+- `app`: comunicación entre Nginx y FastAPI.
+- `compreface-internal`: comunicación privada entre FastAPI y CompreFace;
+  está marcada como `internal`.
+- `compreface-setup-edge`: acceso temporal y local a la interfaz de
+  aprovisionamiento.
+
+## Flujo funcional
+
+1. **Selfie:** solicita permiso de cámara, orienta el encuadre y captura el
+   rostro.
+2. **Tipo de documento:** permite elegir cédula, carné o licencia de conducción.
+3. **Documento:** permite capturar o cargar una imagen, corregir su orientación
+   y comprobar que contiene un rostro.
+4. **Resultado:** envía las imágenes a FastAPI y muestra coincidencia,
+   no coincidencia, porcentaje de similitud o un error normalizado. Ante un
+   fallo técnico, conserva las capturas para permitir un reintento explícito.
+
+Las capturas permanecen en memoria en Angular y se envían únicamente al
+comenzar el paso 4. Reiniciar el flujo o recargar la página las descarta.
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    B["Browser"] --> N["Nginx + Angular"]
+    N -->|"/api"| A["FastAPI"]
+    A --> O["OpenCV quality adapter"]
+    A --> C["CompreFace verification API"]
+    C --> P[("PostgreSQL interno de CompreFace")]
+```
+
+### Responsabilidades por límite
+
+| Límite | Responsabilidad |
+| --- | --- |
+| **Angular** | Cámara, guía local, estado transitorio y máquina del flujo de cuatro pasos. Usa MediaPipe con un modelo BlazeFace local para orientación visual; no decide la identidad. |
+| **Nginx** | Sirve la SPA y actúa como único gateway público para `/api/`. |
+| **FastAPI** | Limita y valida el multipart, ejecuta el caso de uso y normaliza los errores. |
+| **OpenCV** | Decodifica de forma acotada, normaliza orientación, valida dimensiones, iluminación y nitidez, y re-encodea la imagen sin sus metadatos originales. |
+| **CompreFace** | Ejecuta la comparación facial 1:1 detrás de un adaptador HTTP con timeouts y límites. |
+| **PostgreSQL** | Persiste el estado, la configuración y los datos operativos internos del proveedor en el volumen `postgres-data`. `SAVE_IMAGES_TO_DB=false` deshabilita el guardado de las imágenes de entrada. |
+
+El caso de uso de FastAPI depende de puertos pequeños para validación de imagen
+y comparación facial. OpenCV y HTTPX/CompreFace son adaptadores sustituibles.
+No se agregaron repositorios, ORM ni capas de persistencia propias porque el
+reto no contiene un caso de uso que las justifique.
+
+El trabajo de OpenCV se ejecuta fuera del event loop. La llamada biométrica
+tiene un deadline total y no se reintenta automáticamente: repetir inferencias
+no es una operación que el sistema pueda asumir como idempotente.
+
+## Tecnologías
+
+| Área | Tecnología |
+| --- | --- |
+| Frontend | Angular 22, TypeScript, componentes standalone, signals y RxJS |
+| Guía de captura | MediaPipe Tasks Vision y BlazeFace short-range empaquetados localmente |
+| Backend | Python 3.12, FastAPI, Pydantic y HTTPX |
+| Imágenes | OpenCV headless, NumPy y Pillow |
+| Comparación facial | CompreFace 1.2.0 |
+| Entrega | Docker Compose y Nginx |
+| Calidad | Vitest, pytest, Ruff y mypy |
+
+### CompreFace: modelo y componentes internos
+
+El repositorio fija las imágenes de **CompreFace 1.2.0** por versión y digest.
+La distribución separa interfaz, administración, API, núcleo de inferencia y
+PostgreSQL. De acuerdo con la
+[matriz oficial de builds de CompreFace](https://github.com/exadel-inc/CompreFace/blob/v1.2.0/custom-builds/README.md),
+el build CPU predeterminado utiliza **MTCNN** para detección y
+**FaceNet `20180402-114759`** para reconocimiento. El núcleo integrado reportó
+los plugins `facenet.FaceDetector` y `facenet.Calculator`.
+
+[FaceNet](https://openaccess.thecvf.com/content_cvpr_2015/html/Schroff_FaceNet_A_Unified_2015_CVPR_paper.html)
+representa un rostro como un embedding numérico; la verificación 1:1 compara
+los embeddings de la selfie y del documento. CompreFace también publica builds
+opcionales basados en MobileFaceNet/ArcFace y ArcFace-R100 para CPU o GPU.
+
+La API Java valida la clave y coordina la verificación, el núcleo carga y
+ejecuta los modelos, y el servicio administrativo gestiona aplicaciones y
+servicios. La descripción oficial está disponible en
+[Architecture and scalability](https://github.com/exadel-inc/CompreFace/blob/v1.2.0/docs/Architecture-and-scalability.md)
+y en la documentación del
+[servicio de verificación](https://github.com/exadel-inc/CompreFace/blob/v1.2.0/docs/Face-services-and-plugins.md#face-verification).
+
+### Por qué consume recursos
+
+CompreFace no es una sola librería embebida: ejecuta varios contenedores y
+procesos. El consumo proviene principalmente de:
+
+1. cargar los modelos neuronales y ejecutar detección más embeddings;
+2. mantener dos aplicaciones JVM independientes, API y administración;
+3. operar PostgreSQL y la red de servicios;
+4. ejecutar dos procesos uWSGI en el núcleo para atender inferencias.
+
+`API_JAVA_OPTS=-Xmx4g` y `ADMIN_JAVA_OPTS=-Xmx1g` son límites máximos de heap,
+no memoria reservada de forma permanente.
+
+El [spike reproducible](docs/compreface-spike.md) realizado para este proyecto
+midió aproximadamente **4,59 GiB** en reposo y **4,75 GiB** de pico durante una
+verificación; el núcleo representó cerca de **3,54 GiB**. Estas cifras son
+evidencia de ese equipo y esa ejecución, no requisitos universales.
+
+### Por qué se eligió
+
+La razón principal fue **reducir el tiempo de desarrollo dentro del plazo
+limitado del reto técnico**. CompreFace ya proporciona detección, embeddings,
+comparación 1:1, API REST, administración de servicios y autenticación mediante
+API key. Esto permitió concentrar el esfuerzo en el flujo, la validación, la
+privacidad y la experiencia de usuario, en lugar de construir una plataforma
+biométrica desde cero.
+
+Es una decisión pragmática para el prototipo, no una afirmación de que sea la
+única o la mejor opción para producción. El adaptador de FastAPI permite
+reemplazar el motor sin trasladar detalles del proveedor al caso de uso.
+
+### Alternativas gratuitas y autohospedadas
+
+| Alternativa | Ventaja | Trabajo adicional |
+| --- | --- | --- |
+| [DeepFace](https://github.com/serengil/deepface) | Ofrece `verify`, varios modelos/detectores y una API Docker. | El equipo debe endurecer la API, definir límites, errores, observabilidad y revisar la licencia de cada modelo envuelto. |
+| [InsightFace](https://github.com/deepinsight/insightface) | ONNX Runtime, opciones CPU/GPU y control detallado del pipeline. | Exige implementar detección, alineación, embeddings, comparación y calibración. El código es MIT, pero los modelos preentrenados tienen condiciones distintas que deben revisarse. |
+| [OpenCV YuNet + SFace](https://docs.opencv.org/4.x/d0/dd4/tutorial_dnn_face.html) | Menos contenedores y posible integración directa con el backend actual. | No incluye administración, API keys ni operación lista; el equipo asume todo el límite biométrico. |
+
+Las licencias del código, los modelos preentrenados y sus datasets deben
+evaluarse por separado antes de cualquier uso comercial.
+
+## API
+
+Nginx publica únicamente las rutas bajo `/api/`. FastAPI mantiene `/docs` y
+`/openapi.json` en su servicio interno, pero no se exponen por el gateway.
+
+### `GET /api/v1/health`
+
+Comprueba exclusivamente la **liveness de FastAPI**:
+
+```json
+{"status":"ok"}
+```
+
+Una respuesta correcta no demuestra que CompreFace esté aprovisionado ni listo
+para verificar.
+
+### `POST /api/v1/verifications`
+
+Recibe `multipart/form-data` con exactamente estos campos:
+
+| Campo | Contrato |
+| --- | --- |
+| `selfie` | Imagen JPG o PNG |
+| `document` | Imagen JPG o PNG |
+| `document_type` | `cedula`, `carne` o `licencia-conduccion` |
+
+Respuesta normalizada:
+
+```json
+{
+  "outcome": "match",
+  "similarity": 0.918,
+  "threshold": 0.5,
+  "document_type": "cedula"
+}
+```
+
+- `outcome`: `match` o `no_match`.
+- `similarity` y `threshold`: valores entre 0 y 1.
+
+Los errores usan una forma estable:
+
+```json
+{
+  "detail": {
+    "code": "face_not_detected",
+    "message": "No se detectó un rostro utilizable.",
+    "retryable": false
+  }
+}
+```
+
+| HTTP | Categoría |
+| ---: | --- |
+| 400 | Multipart o campos inválidos |
+| 413 | Solicitud o archivo demasiado grande |
+| 415 | Formato no compatible |
+| 422 | Imagen inválida, baja calidad o rostro no utilizable |
+| 502 | Respuesta inválida del proveedor |
+| 503 | CompreFace no configurado, no disponible o con autenticación fallida |
+
+La forma y los estados del proveedor no se exponen directamente al navegador.
+
+## Configuración
+
+`.env.example` es la referencia versionada. Copie su contenido a `.env`; este
+último archivo está ignorado por Git y no debe publicarse.
+
+| Grupo | Variables principales | Valores predeterminados |
+| --- | --- | --- |
+| Puertos | `APP_PORT`, `COMPREFACE_SETUP_PORT` | `8080`, `18000` |
+| Secretos | `COMPREFACE_API_KEY`, `COMPREFACE_POSTGRES_PASSWORD` | Sin valor |
+| Decisión | `COMPREFACE_SIMILARITY_THRESHOLD`, `COMPREFACE_DETECTOR_PROBABILITY_THRESHOLD` | `0.5`, opcional |
+| Timeouts | `COMPREFACE_CONNECT_TIMEOUT_SECONDS`, `COMPREFACE_READ_TIMEOUT_SECONDS`, `COMPREFACE_WRITE_TIMEOUT_SECONDS`, `COMPREFACE_POOL_TIMEOUT_SECONDS`, `COMPREFACE_TOTAL_DEADLINE_SECONDS` | 5 s, 15 s, 15 s, 5 s, 20 s |
+| Tamaños | `VERIFICATION_MAX_FILE_BYTES`, `VERIFICATION_MAX_REQUEST_BYTES`, `COMPREFACE_MAX_RESPONSE_BYTES` | 5 MiB, 11 MiB, 256 KiB |
+| Dimensiones | `VERIFICATION_MAX_LONG_SIDE`, `VERIFICATION_MAX_SHORT_SIDE`, `VERIFICATION_MAX_PIXELS` | 1920, 1080, 2.073.600 px |
+| Calidad | `VERIFICATION_ANALYSIS_WIDTH`, `VERIFICATION_MINIMUM_LUMINANCE`, `VERIFICATION_MAXIMUM_LUMINANCE`, `VERIFICATION_MINIMUM_SHARPNESS` | 160, 65, 220, 120 |
+
+Consideraciones:
+
+- `COMPREFACE_POSTGRES_PASSWORD` debe ser único y no predeterminado.
+- Una API key vacía permite aprovisionar y consultar liveness, pero la
+  verificación responde `compreface_unconfigured`.
+- El umbral `0.5` es provisional. Debe calibrarse con datos representativos y
+  consentidos, documentando falsos positivos y falsos negativos.
+- Los límites de Nginx y FastAPI deben mantenerse sincronizados al modificarlos.
+- La API key permanece exclusivamente en el backend.
+
+## Pruebas
+
+Las pruebas ejecutadas directamente en el host necesitan una instalación
+inicial de dependencias. Este paso no forma parte del despliegue Docker:
 
 ```powershell
-$env:APP_PORT = '18080'
-docker compose up -d --build --no-deps --wait --wait-timeout 60 api web
-$env:GATEWAY_BASE_URL = "http://localhost:$env:APP_PORT"
-Set-Location apps/api
-uv run pytest smoke/test_gateway.py
+# Frontend
+Set-Location apps/web
+npm.cmd ci
 Set-Location ../..
-docker compose stop web api
+
+# Backend
+Set-Location apps/api
+uv sync --python 3.12.11 --all-groups
+Set-Location ../..
 ```
+
+El verificador del repositorio ejecuta comandos deterministas y valida las
+versiones fijadas. Desde la raíz:
+
+```powershell
+.\.agents\skills\reto-koa-verify-change\scripts\verify.cmd -Mode web
+.\.agents\skills\reto-koa-verify-change\scripts\verify.cmd -Mode api
+.\.agents\skills\reto-koa-verify-change\scripts\verify.cmd -Mode gateway
+.\.agents\skills\reto-koa-verify-change\scripts\verify.cmd -Mode full
+```
+
+| Modo | Cobertura |
+| --- | --- |
+| `web` | Vitest y build de producción de Angular |
+| `api` | Ruff, mypy estricto y pytest |
+| `gateway` | Build, arranque, smoke de `/api/v1/health` y limpieza acotada |
+| `full` | Web, API y gateway |
+
+`gateway` debe ejecutarse con `api` y `web` detenidos, porque el verificador es
+responsable de su ciclo de vida. La verificación normal de API no depende de
+Docker; el smoke del gateway sí.
+
+Comandos directos:
+
+```powershell
+# apps/web
+npm.cmd run test:ci
+npm.cmd run build
+
+# apps/api
+uv run --frozen --no-sync ruff check .
+uv run --frozen --no-sync mypy app
+uv run --frozen --no-sync pytest
+```
+
+El proyecto no define targets Angular `lint` ni `e2e`; no deben asumirse.
+
+Para desarrollo local se requieren Node.js `22.22.3`, npm `10.9.8`, uv
+`0.8.17` y CPython `3.12.11`. Los lockfiles son
+`apps/web/package-lock.json` y `apps/api/uv.lock`.
+
+## Seguridad, privacidad y limitaciones
+
+- Angular conserva las capturas únicamente en memoria; no las persiste.
+- FastAPI procesa imágenes de forma acotada y no conserva archivos ni
+  embeddings.
+- CompreFace se ejecuta con `SAVE_IMAGES_TO_DB=false`.
+- No deben registrarse imágenes, cuerpos multipart, embeddings, API keys,
+  credenciales ni respuestas crudas del proveedor.
+- MediaPipe, iluminación y nitidez son guía de captura, no prueba de vida.
+- El porcentaje de similitud es una señal del modelo, no prueba absoluta de
+  identidad.
+- El API corre como usuario no root. La imagen web usa Nginx estándar y no se
+  declara como no root; las imágenes de proveedor se mantienen aisladas en la
+  red interna.
+- `GET /api/v1/health` es liveness de FastAPI, no readiness agregada.
+- La disponibilidad de cámara depende del navegador, permisos del sistema,
+  autoplay, decodificación y rendimiento del dispositivo.
+- Para producción aún se requieren HTTPS, consentimiento y política de
+  retención, calibración biométrica, análisis legal/licencias, observabilidad
+  segura, gestión de secretos y una comprobación agregada de readiness.
+
+## Herramientas de IA utilizadas durante el desarrollo
+
+> Estas herramientas apoyaron diseño, implementación y verificación. No forman
+> parte del runtime, no comparan rostros y no son necesarias para desplegar o
+> evaluar la aplicación.
+
+| Herramienta | Uso verificado en el proyecto |
+| --- | --- |
+| **Google Stitch** | Definió la dirección visual KOA Verify: paleta, tipografía, jerarquía, flujo de cuatro pasos y referencias responsive. Las capturas en [`docs/design/stitch/`](docs/design/stitch/) son evidencia de diseño, no código ni imágenes de producción. |
+| **Gentle AI** | Ayudó a organizar trabajo acotado, aplicar las reglas del repositorio y separar implementación, revisión independiente y verificación. También generó el índice local de Skills. |
+| **Engram** | Conservó decisiones de arquitectura, errores, correcciones y resúmenes técnicos entre sesiones. No interviene en el flujo biométrico. |
+| **MCPs** | Ofrecieron acceso controlado a herramientas especializadas: Angular CLI para contexto y buenas prácticas, CodeGraph para símbolos y radio de impacto, Stitch para diseño y navegador para validaciones de interfaz. |
+| **Skills del proyecto** | Definieron contratos específicos para Angular, FastAPI, biometría, cámara, Compose y verificación, evitando aplicar recomendaciones genéricas sin contrastarlas con el repositorio. |
+| **Agentes especializados** | Separaron exploración, implementación, revisión en contexto fresco y verificación. La separación redujo sesgo de confirmación y exigió evidencia ejecutable antes de aceptar cambios. |
+
+### Skills y Skill Registry
+
+Las instrucciones autoritativas están versionadas en `.agents/skills/`:
+
+- `reto-koa-angular-frontend`
+- `reto-koa-fastapi-backend`
+- `reto-koa-biometric-verification`
+- `reto-koa-camera-e2e`
+- `reto-koa-compose-delivery`
+- `reto-koa-verify-change`
+
+`.atl/skill-registry.md` es un índice local regenerable creado por Gentle AI.
+Está excluido de Git porque contiene rutas dependientes del equipo; cada
+`SKILL.md` versionado continúa siendo la fuente de verdad.
+
+### Agentes y principios SDD
+
+El entorno ofrece agentes para fases de Spec-Driven Development: exploración,
+propuesta, especificación, diseño, tareas, implementación y verificación. En
+este reto se aplicó el principio de separar alcance, diseño, ejecución y
+revisión, además de agentes especializados para correcciones y auditorías.
+
+No se versionó un ciclo formal OpenSpec/SDD completo. Por tanto, los artefactos
+auditables son el código, las pruebas, los archivos `AGENTS.md`, las Skills y
+la evidencia visual de Stitch; no se presenta SDD como una dependencia ni como
+un proceso formal completado.
+
+La IA se trató como herramienta de apoyo. Las decisiones de arquitectura, los
+criterios de aceptación y la aprobación final permanecieron bajo control del
+desarrollador, y los resultados relevantes se contrastaron con el repositorio,
+documentación primaria y pruebas ejecutables.
+
+El flujo de trabajo prohíbe incorporar imágenes biométricas, embeddings,
+credenciales, API keys, cuerpos multipart o respuestas crudas de CompreFace en
+prompts, memorias o documentación.
+
+## Referencias técnicas
+
+- [CompreFace 1.2.0](https://github.com/exadel-inc/CompreFace/releases/tag/v1.2.0)
+- [Arquitectura oficial de CompreFace](https://github.com/exadel-inc/CompreFace/blob/v1.2.0/docs/Architecture-and-scalability.md)
+- [Builds y modelos de CompreFace](https://github.com/exadel-inc/CompreFace/blob/v1.2.0/custom-builds/README.md)
+- [API REST de verificación](https://github.com/exadel-inc/CompreFace/blob/v1.2.0/docs/Rest-API-description.md#face-verification-service)
+- [Paper FaceNet](https://openaccess.thecvf.com/content_cvpr_2015/html/Schroff_FaceNet_A_Unified_2015_CVPR_paper.html)
+- [Angular Style Guide](https://angular.dev/style-guide)
+- [Evidencia del spike de CompreFace](docs/compreface-spike.md)
+- [Referencia visual de Google Stitch](docs/design/stitch/)
