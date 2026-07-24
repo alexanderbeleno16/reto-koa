@@ -33,24 +33,11 @@
   }
 }
 
-.dialog__icon {
-  display: grid;
-  width: 4.5rem;
-  height: 4.5rem;
+.dialog__logo {
+  display: block;
+  width: min(100%, 16rem);
+  height: auto;
   margin: 0 auto 1.5rem;
-  place-items: center;
-  border-radius: 1rem;
-  background: var(--koa-mint);
-  color: var(--koa-navy);
-
-  svg {
-    width: 2.3rem;
-    fill: none;
-    stroke: currentcolor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.8;
-  }
 }
 
 h2 {
@@ -170,9 +157,8 @@ h2 {
     padding-block: 1.25rem;
   }
 
-  .dialog__icon {
-    width: 3.5rem;
-    height: 3.5rem;
+  .dialog__logo {
+    width: min(100%, 13rem);
     margin-bottom: 1rem;
   }
 

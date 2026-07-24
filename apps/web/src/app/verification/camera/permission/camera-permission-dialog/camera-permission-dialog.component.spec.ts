@@ -2,6 +2,21 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CameraPermissionDialogComponent } from './camera-permission-dialog.component';
 
 describe('CameraPermissionDialogComponent', () => {
+  it('renders the authoritative KOA Verify logo as decorative content', async () => {
+    await TestBed.configureTestingModule({
+      imports: [CameraPermissionDialogComponent],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(CameraPermissionDialogComponent);
+    fixture.detectChanges();
+
+    const logo = fixture.nativeElement.querySelector('img.dialog__logo') as HTMLImageElement | null;
+    expect(logo).not.toBeNull();
+    expect(logo?.getAttribute('src')).toBe('/assets/branding/koa-verify-logo.png');
+    expect(logo?.getAttribute('width')).toBe('412');
+    expect(logo?.getAttribute('height')).toBe('122');
+    expect(logo?.getAttribute('alt')).toBe('');
+  });
+
   it.each([
     [false, 'Habilitar cámara'],
     [true, 'Intentar de nuevo'],
