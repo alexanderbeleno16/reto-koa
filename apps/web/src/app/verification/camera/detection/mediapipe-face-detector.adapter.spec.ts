@@ -52,6 +52,11 @@ describe('MediaPipeFaceDetectorAdapter', () => {
     expect(adapter.detect(document.createElement('video'), 125)).toEqual([
       { originX: 10, originY: 20, width: 30, height: 40 },
     ]);
+    const stillImage = {} as ImageBitmap;
+    expect(adapter.detect(stillImage, 126)).toEqual([
+      { originX: 10, originY: 20, width: 30, height: 40 },
+    ]);
+    expect(detector.detectForVideo).toHaveBeenLastCalledWith(stillImage, 126);
 
     adapter.close();
 

@@ -1,7 +1,7 @@
 import { WritableSignal } from '@angular/core';
 import { CaptureEncodingTimeoutError, resolveCaptureDimensions } from './capture-lifecycle';
 
-const JPEG_CAPTURE_QUALITY = 0.9;
+export const JPEG_CAPTURE_QUALITY = 0.9;
 
 export interface CapturedImageSession {
   isActive(generation: number): boolean;

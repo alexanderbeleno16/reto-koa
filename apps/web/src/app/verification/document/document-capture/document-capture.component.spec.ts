@@ -559,7 +559,147 @@ describe('DocumentCaptureComponent', () => {
     expect(cancelFrame).toHaveBeenLastCalledWith(scheduledFrameId);
     expect(detector.close).toHaveBeenCalledTimes(closeCountBeforeDestroy + 1);
   });
+
+  it('validates, re-encodes, previews, accepts, and retakes an uploaded document photo', async () => {
+    prepareValidCapture(fixture);
+    const image = createImageBitmapDouble(2400, 1200);
+    const decode = deferred<ImageBitmap>();
+    vi.stubGlobal('createImageBitmap', vi.fn().mockReturnValue(decode.promise));
+    detector.detect.mockReturnValue([{ originX: 10, originY: 10, width: 40, height: 40 }]);
+    const context = {
+      drawImage: vi.fn(),
+      getImageData: vi
+        .fn()
+        .mockReturnValue({ data: alternatingPixels(5, 5), width: 5, height: 5 }),
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
+    const encoded = new Blob(['encoded-document'], { type: 'image/jpeg' });
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback, type) => {
+      expect(type).toBe('image/jpeg');
+      callback(encoded);
+    });
+    const createObjectUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:uploaded');
+    const revokeObjectUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const continued = vi.fn();
+    fixture.componentInstance.continue.subscribe(continued);
+    const input = fixture.nativeElement.querySelector(
+      '[data-document-file-input]',
+    ) as HTMLInputElement;
+    expect(input.accept).toBe('image/jpeg,image/png');
+
+    selectFile(input, new File([PNG_SIGNATURE], 'document.png'));
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement.querySelector('[data-capture-document]') as HTMLButtonElement).disabled)
+      .toBe(true);
+    expect((fixture.nativeElement.querySelector('[data-upload-document]') as HTMLButtonElement).disabled)
+      .toBe(true);
+    decode.resolve(image);
+    await vi.waitFor(() => expect(fixture.componentInstance.previewUrl()).toBe('blob:uploaded'));
+    fixture.detectChanges();
+
+    expect(context.drawImage).toHaveBeenLastCalledWith(image, 0, 0, 1920, 960);
+    expect(createObjectUrl).toHaveBeenCalledWith(encoded);
+    expect(fixture.componentInstance.capturedBlob()).toBe(encoded);
+    (fixture.nativeElement.querySelector('[data-continue-document]') as HTMLButtonElement).click();
+    expect(continued).toHaveBeenCalledWith(encoded);
+
+    (fixture.nativeElement.querySelector('[data-retake-document]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:uploaded');
+    expect(fixture.componentInstance.previewUrl()).toBeNull();
+    expect(play).toHaveBeenCalled();
+    expect(image.close).toHaveBeenCalledOnce();
+  });
+
+  it('rejects a GIF with a forged PNG MIME type and allows the same file to be selected again', async () => {
+    prepareValidCapture(fixture);
+    const decode = vi.fn();
+    vi.stubGlobal('createImageBitmap', decode);
+    const input = fixture.nativeElement.querySelector(
+      '[data-document-file-input]',
+    ) as HTMLInputElement;
+    const selection = vi.spyOn(fixture.componentInstance, 'selectDocumentFile');
+    const file = new File([GIF_SIGNATURE], 'document.png', { type: 'image/png' });
+
+    selectFile(input, file);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    selectFile(input, file);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(selection).toHaveBeenCalledTimes(2);
+    expect(input.value).toBe('');
+    expect(decode).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('[data-document-upload-error]').textContent).toContain(
+      'JPG o PNG',
+    );
+  });
+
+  it('reports decode and no-face analysis failures without creating a preview', async () => {
+    prepareValidCapture(fixture);
+    const input = fixture.nativeElement.querySelector(
+      '[data-document-file-input]',
+    ) as HTMLInputElement;
+    vi.stubGlobal('createImageBitmap', vi.fn().mockRejectedValue(new Error('decode failed')));
+
+    selectFile(input, new File([JPEG_SIGNATURE], 'document.jpg', { type: 'image/jpeg' }));
+    await vi.waitFor(() => expect(fixture.componentInstance.uploadProcessing()).toBe(false));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-document-upload-error]').textContent).toContain(
+      'leer la imagen',
+    );
+
+    const image = createImageBitmapDouble(800, 600);
+    vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue(image));
+    detector.detect.mockReturnValue([]);
+    const context = {
+      drawImage: vi.fn(),
+      getImageData: vi
+        .fn()
+        .mockReturnValue({ data: alternatingPixels(5, 5), width: 5, height: 5 }),
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
+    selectFile(input, new File([PNG_SIGNATURE], 'document.png', { type: 'image/png' }));
+    await vi.waitFor(() => expect(fixture.componentInstance.uploadProcessing()).toBe(false));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-document-upload-error]').textContent).toContain(
+      'rostro',
+    );
+    expect(fixture.componentInstance.previewUrl()).toBeNull();
+    expect(fixture.componentInstance.capturedBlob()).toBeNull();
+    expect(image.close).toHaveBeenCalledOnce();
+  });
+
+  it('ignores and cleans up a decoded upload that finishes after destroy', async () => {
+    prepareValidCapture(fixture);
+    const decoded = deferred<ImageBitmap>();
+    const image = createImageBitmapDouble(800, 600);
+    const decode = vi.fn().mockReturnValue(decoded.promise);
+    vi.stubGlobal('createImageBitmap', decode);
+    const createObjectUrl = vi.spyOn(URL, 'createObjectURL');
+    const input = fixture.nativeElement.querySelector(
+      '[data-document-file-input]',
+    ) as HTMLInputElement;
+
+    selectFile(input, new File([JPEG_SIGNATURE], 'document.jpg', { type: 'image/jpeg' }));
+    await vi.waitFor(() => expect(decode).toHaveBeenCalledOnce());
+    fixture.destroy();
+    decoded.resolve(image);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(image.close).toHaveBeenCalledOnce();
+    expect(createObjectUrl).not.toHaveBeenCalled();
+  });
 });
+
+const PNG_SIGNATURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const JPEG_SIGNATURE = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+const GIF_SIGNATURE = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]);
 
 function prepareValidCapture(fixture: ComponentFixture<DocumentCaptureComponent>): void {
   fixture.componentRef.setInput('stream', {} as MediaStream);
@@ -575,4 +715,24 @@ function prepareValidCapture(fixture: ComponentFixture<DocumentCaptureComponent>
     sharpness: { passed: true, reason: null },
   });
   fixture.detectChanges();
+}
+
+function selectFile(input: HTMLInputElement, file: File): void {
+  Object.defineProperty(input, 'files', {
+    configurable: true,
+    value: {
+      0: file,
+      length: 1,
+      item: (index: number) => (index === 0 ? file : null),
+    },
+  });
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function createImageBitmapDouble(width: number, height: number): ImageBitmap {
+  return {
+    width,
+    height,
+    close: vi.fn(),
+  } as unknown as ImageBitmap;
 }

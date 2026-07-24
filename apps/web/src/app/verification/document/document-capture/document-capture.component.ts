@@ -47,6 +47,10 @@ import {
   documentPlaybackFailureFeedback,
   documentRejectionReasons,
 } from '../document-feedback-policy';
+import {
+  DOCUMENT_UPLOAD_ACCEPT,
+  DocumentUploadController,
+} from '../document-upload-controller';
 
 type DetectorStatus = 'waiting' | 'loading' | 'ready' | 'error';
 
@@ -79,8 +83,18 @@ export class DocumentCaptureComponent implements OnDestroy {
   readonly rejectionVisible = signal(false);
   readonly technicalFailure = signal<string | null>(null);
   readonly playbackFailure = signal(false);
+  readonly uploadProcessing = signal(false);
+  readonly uploadError = signal<string | null>(null);
+  readonly documentUploadAccept = DOCUMENT_UPLOAD_ACCEPT;
   readonly documentTypeLabel = computed(() => DOCUMENT_TYPE_LABELS[this.documentType()]);
   readonly rejectionReasons = computed(() => documentRejectionReasons(this.guidance()));
+  readonly uploadDisabled = computed(
+    () =>
+      this.uploadProcessing() ||
+      this.capturing() ||
+      this.detectorStatus() !== 'ready' ||
+      this.previewUrl() !== null,
+  );
   readonly guidanceStatusAnnouncement = signal('');
   private readonly updateGuidanceAnnouncement = effect((onCleanup) => {
     if (this.detectorStatus() !== 'ready' || this.previewUrl() !== null) {
@@ -109,6 +123,7 @@ export class DocumentCaptureComponent implements OnDestroy {
     viewChild<ElementRef<HTMLButtonElement>>('cameraRecoveryAction');
   private readonly retakeAction = viewChild<ElementRef<HTMLButtonElement>>('retakeAction');
   private readonly captureAction = viewChild<ElementRef<HTMLButtonElement>>('captureAction');
+  private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
   private readonly pendingFocus = signal<'capture' | 'retake' | 'technical' | 'camera' | null>(
     null,
   );
@@ -158,6 +173,29 @@ export class DocumentCaptureComponent implements OnDestroy {
       this.handlePlaybackFailure(documentPlaybackFailureFeedback(error)),
     onPreviewReady: () => {
       this.faceBoxes.set([]);
+      this.pendingFocus.set('retake');
+    },
+  });
+  private readonly documentUpload = new DocumentUploadController({
+    document: this.document,
+    session: this.session,
+    detector: this.detector,
+    encodingTimeoutMs: this.encodingTimeoutMs,
+    setProcessing: (processing) => {
+      this.uploadProcessing.set(processing);
+      if (processing) {
+        this.captureReady.set(false);
+      }
+    },
+    setError: (message) => this.uploadError.set(message),
+    setGuidance: (guidance) => {
+      this.guidance.set(guidance);
+      this.faceBoxes.set([]);
+    },
+    clearPreview: () => this.capturedImage.clearPreview(),
+    acceptPreview: (blob, url) => {
+      this.capturedBlob.set(blob);
+      this.previewUrl.set(url);
       this.pendingFocus.set('retake');
     },
   });
@@ -215,10 +253,38 @@ export class DocumentCaptureComponent implements OnDestroy {
   }
 
   captureDocument(): void {
+    if (this.uploadDisabled()) {
+      return;
+    }
     this.interaction.capture();
   }
 
+  openDocumentUpload(): void {
+    if (this.uploadDisabled()) {
+      return;
+    }
+    const input = this.fileInput()?.nativeElement;
+    if (input === undefined) {
+      return;
+    }
+    input.value = '';
+    input.click();
+  }
+
+  selectDocumentFile(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.item(0);
+    input.value = '';
+    if (file === null || file === undefined || this.uploadDisabled()) {
+      return;
+    }
+
+    this.video()?.nativeElement.pause();
+    this.documentUpload.select(file);
+  }
+
   retake(): void {
+    this.documentUpload.cancel();
     this.interaction.retake();
   }
 
@@ -249,6 +315,7 @@ export class DocumentCaptureComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.documentUpload.destroy();
     this.experience.destroy(this.video()?.nativeElement, () => this.faceBoxes.set([]));
   }
 

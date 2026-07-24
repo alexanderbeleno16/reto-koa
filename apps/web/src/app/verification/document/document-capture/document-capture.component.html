@@ -98,6 +98,12 @@
     <p class="guidance-message" role="status">Preparando la guía en vivo…</p>
   }
 
+  @if (uploadError(); as error) {
+    <p class="guidance-message guidance-message--error" data-document-upload-error role="alert">
+      {{ error }}
+    </p>
+  }
+
   <ul class="quality-list" aria-label="Guía en vivo sobre la foto del documento">
     <li [class.quality-list__item--passed]="guidance().lighting.passed">
       <span class="quality-list__indicator" aria-hidden="true"></span>
@@ -142,16 +148,43 @@
         Continuar
       </button>
     </div>
-  } @else if (captureReady()) {
-    <button
-      #captureAction
-      type="button"
-      class="button button--primary capture-button"
-      data-capture-document
-      (click)="captureDocument()"
-    >
-      Capturar documento
-    </button>
+  } @else if (captureReady() || uploadProcessing()) {
+    <div class="capture-actions">
+      <button
+        #captureAction
+        type="button"
+        class="button button--primary"
+        data-capture-document
+        [disabled]="uploadProcessing()"
+        (click)="captureDocument()"
+      >
+        Capturar documento
+      </button>
+      <button
+        type="button"
+        class="button button--secondary"
+        data-upload-document
+        [disabled]="uploadDisabled()"
+        (click)="openDocumentUpload()"
+      >
+        Cargar documento
+      </button>
+      <input
+        #fileInput
+        class="visually-hidden"
+        data-document-file-input
+        type="file"
+        [accept]="documentUploadAccept"
+        [disabled]="uploadDisabled()"
+        aria-label="Seleccionar foto del documento"
+        (change)="selectDocumentFile($event)"
+      />
+    </div>
+    @if (uploadProcessing()) {
+      <p class="guidance-message" data-document-upload-status role="status">
+        Analizando la imagen del documento…
+      </p>
+    }
   } @else if (capturing()) {
     <p class="guidance-message" role="status">Preparando la foto del documento…</p>
   }

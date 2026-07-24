@@ -39,12 +39,12 @@ export class MediaPipeFaceDetectorAdapter {
     return true;
   }
 
-  detect(video: HTMLVideoElement, timestamp: number): readonly FaceBox[] {
+  detect(source: HTMLVideoElement | ImageBitmap, timestamp: number): readonly FaceBox[] {
     if (this.detector === null) {
       throw new Error('The face detector is not initialized.');
     }
 
-    return this.detector.detectForVideo(video, timestamp).detections.flatMap((detection) => {
+    return this.detector.detectForVideo(source, timestamp).detections.flatMap((detection) => {
       const box = detection.boundingBox;
       return box === undefined
         ? []
