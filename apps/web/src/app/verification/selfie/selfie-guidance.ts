@@ -5,9 +5,13 @@ import {
   GuidanceCheck,
   IMAGE_GUIDANCE_THRESHOLDS,
   PixelFrame,
-} from '../capture/capture-guidance';
+} from '../camera/capture/capture-guidance';
 
-export type { FaceBox, FramePixelAnalysis, GuidanceCheck } from '../capture/capture-guidance';
+export type {
+  FaceBox,
+  FramePixelAnalysis,
+  GuidanceCheck,
+} from '../camera/capture/capture-guidance';
 
 export interface SelfieGuidance {
   readonly lighting: GuidanceCheck;

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { DOCUMENT_TYPE_LABELS, DocumentType } from '../../verification.models';
+import { DOCUMENT_TYPE_LABELS, DocumentType } from '../../flow/verification.models';
 
 interface DocumentTypeOption {
   readonly value: DocumentType;

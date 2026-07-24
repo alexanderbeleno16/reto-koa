@@ -13,23 +13,23 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { MediaPipeFaceDetectorAdapter } from '../../adapters/mediapipe-face-detector.adapter';
+import { MediaPipeFaceDetectorAdapter } from '../../camera/detection/mediapipe-face-detector.adapter';
 import {
   CAPTURE_ENCODING_TIMEOUT_MS,
   CAPTURE_PLAYBACK_TIMEOUT_MS,
   CaptureEncodingTimeoutError,
   resolveCaptureDimensions,
-} from '../../capture/capture-lifecycle';
-import { IMAGE_GUIDANCE_THRESHOLDS } from '../../capture/capture-guidance';
+} from '../../camera/capture/capture-lifecycle';
+import { IMAGE_GUIDANCE_THRESHOLDS } from '../../camera/capture/capture-guidance';
 import {
   CaptureInitializationTimeoutError,
   LiveCaptureSessionController,
-} from '../../capture/live-capture-session';
-import { ModalInteractionController } from '../../capture/modal-interaction-controller';
+} from '../../camera/capture/live-capture-session';
+import { ModalInteractionController } from '../../camera/capture/modal-interaction-controller';
 import {
   focusPendingCaptureAction,
   scheduleStableAnnouncement,
-} from '../../capture/capture-view-state';
+} from '../../camera/capture/capture-view-state';
 import {
   allDocumentGuidancePassed,
   DocumentGuidance,
@@ -37,8 +37,8 @@ import {
   evaluateDocumentGuidance,
   NormalizedFaceBox,
   normalizeFaceBoxes,
-} from '../../document/document-guidance';
-import { DOCUMENT_TYPE_LABELS, DocumentType } from '../../verification.models';
+} from '../document-guidance';
+import { DOCUMENT_TYPE_LABELS, DocumentType } from '../../flow/verification.models';
 
 type DetectorStatus = 'waiting' | 'loading' | 'ready' | 'error';
 

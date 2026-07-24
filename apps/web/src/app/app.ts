@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { VerificationPageComponent } from './verification/verification-page.component';
+import { VerificationPageComponent } from './verification/shell/verification-page.component';
 
 @Component({
   selector: 'app-root',

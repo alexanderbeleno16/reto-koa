@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import {
   CAMERA_NAVIGATOR,
   CameraNavigator,
-} from './verification/adapters/camera-permission.service';
+} from './verification/camera/permission/camera-permission.service';
 import { App } from './app';
 
 describe('App', () => {

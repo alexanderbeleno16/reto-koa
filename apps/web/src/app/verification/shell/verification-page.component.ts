@@ -10,18 +10,18 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { CameraPermissionService } from './adapters/camera-permission.service';
-import { CameraPermissionDialogComponent } from './components/camera-permission-dialog/camera-permission-dialog.component';
-import { DocumentCaptureComponent } from './components/document-capture/document-capture.component';
-import { DocumentTypeSelectionComponent } from './components/document-type-selection/document-type-selection.component';
-import { SelfieCaptureComponent } from './components/selfie-capture/selfie-capture.component';
-import { VerificationStepperComponent } from './components/verification-stepper/verification-stepper.component';
+import { CameraPermissionService } from '../camera/permission/camera-permission.service';
+import { CameraPermissionDialogComponent } from '../camera/permission/camera-permission-dialog/camera-permission-dialog.component';
+import { DocumentCaptureComponent } from '../document/document-capture/document-capture.component';
+import { DocumentTypeSelectionComponent } from '../document/document-type-selection/document-type-selection.component';
+import { SelfieCaptureComponent } from '../selfie/selfie-capture/selfie-capture.component';
+import { VerificationStepperComponent } from './verification-stepper/verification-stepper.component';
 import {
   createVerificationSteps,
   initialVerificationState,
   verificationReducer,
-} from './verification-machine';
-import { DOCUMENT_TYPE_LABELS, DocumentType } from './verification.models';
+} from '../flow/verification-machine';
+import { DOCUMENT_TYPE_LABELS, DocumentType } from '../flow/verification.models';
 
 @Component({
   selector: 'app-verification-page',

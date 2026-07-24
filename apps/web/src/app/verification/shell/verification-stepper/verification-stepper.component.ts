@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { VerificationStep, VerificationStepStatus } from '../../verification.models';
+import { VerificationStep, VerificationStepStatus } from '../../flow/verification.models';
 
 @Component({
   selector: 'app-verification-stepper',

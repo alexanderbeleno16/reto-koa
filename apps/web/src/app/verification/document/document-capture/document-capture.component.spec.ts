@@ -1,10 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MediaPipeFaceDetectorAdapter } from '../../adapters/mediapipe-face-detector.adapter';
+import { MediaPipeFaceDetectorAdapter } from '../../camera/detection/mediapipe-face-detector.adapter';
 import {
   CAPTURE_ENCODING_TIMEOUT_MS,
   CAPTURE_PLAYBACK_TIMEOUT_MS,
-} from '../../capture/capture-lifecycle';
-import { DocumentType } from '../../verification.models';
+} from '../../camera/capture/capture-lifecycle';
+import { DocumentType } from '../../flow/verification.models';
 import {
   DOCUMENT_GUIDANCE_INITIALIZATION_TIMEOUT_MS,
   DocumentCaptureComponent,

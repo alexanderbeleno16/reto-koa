@@ -13,22 +13,22 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { MediaPipeFaceDetectorAdapter } from '../../adapters/mediapipe-face-detector.adapter';
+import { MediaPipeFaceDetectorAdapter } from '../../camera/detection/mediapipe-face-detector.adapter';
 import {
   CAPTURE_ENCODING_TIMEOUT_MS,
   CAPTURE_PLAYBACK_TIMEOUT_MS,
   CaptureEncodingTimeoutError,
   resolveCaptureDimensions,
-} from '../../capture/capture-lifecycle';
+} from '../../camera/capture/capture-lifecycle';
 import {
   CaptureInitializationTimeoutError,
   LiveCaptureSessionController,
-} from '../../capture/live-capture-session';
-import { ModalInteractionController } from '../../capture/modal-interaction-controller';
+} from '../../camera/capture/live-capture-session';
+import { ModalInteractionController } from '../../camera/capture/modal-interaction-controller';
 import {
   focusPendingCaptureAction,
   scheduleStableAnnouncement,
-} from '../../capture/capture-view-state';
+} from '../../camera/capture/capture-view-state';
 import {
   allGuidancePassed,
   analyzeFramePixels,
@@ -36,7 +36,7 @@ import {
   evaluateFaceGuidance,
   SelfieGuidance,
   SELFIE_GUIDANCE_THRESHOLDS,
-} from '../../selfie/selfie-guidance';
+} from '../selfie-guidance';
 
 type DetectorStatus = 'waiting' | 'loading' | 'ready' | 'error';
 

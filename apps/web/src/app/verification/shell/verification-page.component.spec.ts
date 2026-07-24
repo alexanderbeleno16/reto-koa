@@ -4,9 +4,9 @@ import {
   CAMERA_NAVIGATOR,
   CameraNavigator,
   CameraPermissionService,
-} from './adapters/camera-permission.service';
-import { DocumentCaptureComponent } from './components/document-capture/document-capture.component';
-import { SelfieCaptureComponent } from './components/selfie-capture/selfie-capture.component';
+} from '../camera/permission/camera-permission.service';
+import { DocumentCaptureComponent } from '../document/document-capture/document-capture.component';
+import { SelfieCaptureComponent } from '../selfie/selfie-capture/selfie-capture.component';
 import { VerificationPageComponent } from './verification-page.component';
 
 interface TestPermissionStatus {

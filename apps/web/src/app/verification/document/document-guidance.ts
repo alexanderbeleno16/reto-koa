@@ -3,7 +3,7 @@ import {
   FaceBox,
   GuidanceCheck,
   PixelFrame,
-} from '../capture/capture-guidance';
+} from '../camera/capture/capture-guidance';
 
 export interface DocumentGuidance {
   readonly lighting: GuidanceCheck;
