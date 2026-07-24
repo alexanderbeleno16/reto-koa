@@ -15,10 +15,12 @@ import {
 } from '@angular/core';
 import { MediaPipeFaceDetectorAdapter } from '../../camera/detection/mediapipe-face-detector.adapter';
 import {
+  CapturedImageController,
+  CapturedImageFailure,
+} from '../../camera/capture/captured-image-controller';
+import {
   CAPTURE_ENCODING_TIMEOUT_MS,
   CAPTURE_PLAYBACK_TIMEOUT_MS,
-  CaptureEncodingTimeoutError,
-  resolveCaptureDimensions,
 } from '../../camera/capture/capture-lifecycle';
 import { IMAGE_GUIDANCE_THRESHOLDS } from '../../camera/capture/capture-guidance';
 import {
@@ -43,7 +45,6 @@ import { DOCUMENT_TYPE_LABELS, DocumentType } from '../../flow/verification.mode
 type DetectorStatus = 'waiting' | 'loading' | 'ready' | 'error';
 
 const DEFAULT_GUIDANCE_INITIALIZATION_TIMEOUT_MS = 10_000;
-const JPEG_CAPTURE_QUALITY = 0.9;
 
 export const DOCUMENT_GUIDANCE_INITIALIZATION_TIMEOUT_MS = new InjectionToken<number>(
   'Document guidance initialization timeout in milliseconds',
@@ -143,6 +144,27 @@ export class DocumentCaptureComponent implements OnDestroy {
     onAnalysisFailure: (error) => this.handleAnalysisFailure(error),
     analyzeFrame: (video, timestamp) => this.analyzeFrame(video, timestamp),
   });
+  private readonly capturedImage = new CapturedImageController({
+    document: this.document,
+    session: this.session,
+    state: {
+      capturing: this.capturing,
+      previewUrl: this.previewUrl,
+      capturedBlob: this.capturedBlob,
+    },
+    encodingTimeoutMs: this.encodingTimeoutMs,
+    isCaptureCurrent: () => this.stream() !== null,
+    getVideo: () => this.video()?.nativeElement,
+    drawFrame: (context, canvas, video) => {
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    },
+    onFailure: (failure) => this.handleCaptureFailure(failure),
+    onPlaybackUnavailable: (error) => this.handlePlaybackFailure(error),
+    onPreviewReady: () => {
+      this.faceBoxes.set([]);
+      this.pendingFocus.set('retake');
+    },
+  });
 
   private readonly bindStream = effect((onCleanup) => {
     const stream = this.stream();
@@ -210,57 +232,7 @@ export class DocumentCaptureComponent implements OnDestroy {
     const generation = this.session.beginWork();
     video.pause();
     this.captureReady.set(false);
-    this.capturing.set(true);
-    this.capturedBlob.set(null);
-
-    try {
-      const canvas = this.document.createElement('canvas');
-      const captureSize = resolveCaptureDimensions({
-        width: video.videoWidth,
-        height: video.videoHeight,
-      });
-      canvas.width = captureSize.width;
-      canvas.height = captureSize.height;
-      const context = canvas.getContext('2d');
-      if (context === null) {
-        this.recoverCaptureFailure(
-          'El navegador no pudo preparar la foto del documento. Selecciona «Intentar de nuevo».',
-          generation,
-        );
-        return;
-      }
-
-      context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      void this.session
-        .encodeCanvas(
-          canvas,
-          generation,
-          this.encodingTimeoutMs,
-          'image/jpeg',
-          JPEG_CAPTURE_QUALITY,
-        )
-        .then(
-          (blob) => this.handleEncodedDocument(blob, generation),
-          (error: unknown) => {
-            if (!this.session.isActive(generation)) {
-              return;
-            }
-            console.warn('Document capture encoding failed.', error);
-            this.recoverCaptureFailure(
-              error instanceof CaptureEncodingTimeoutError
-                ? 'La foto del documento agotó el tiempo de preparación. Selecciona «Intentar de nuevo».'
-                : 'No se pudo preparar la foto del documento. Selecciona «Intentar de nuevo».',
-              generation,
-            );
-          },
-        );
-    } catch (error) {
-      console.warn('Document capture encoding failed.', error);
-      this.recoverCaptureFailure(
-        'No se pudo preparar la foto del documento. Selecciona «Intentar de nuevo».',
-        generation,
-      );
-    }
+    this.capturedImage.capture(video, generation);
   }
 
   retake(): void {
@@ -269,8 +241,7 @@ export class DocumentCaptureComponent implements OnDestroy {
       return;
     }
 
-    this.revokePreviewUrl();
-    this.capturedBlob.set(null);
+    this.capturedImage.clearPreview();
     this.rejectionVisible.set(false);
     this.technicalFailure.set(null);
     this.playbackFailure.set(false);
@@ -328,8 +299,7 @@ export class DocumentCaptureComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.rejectionModal.restore();
     this.session.destroy();
-    this.revokePreviewUrl();
-    this.capturedBlob.set(null);
+    this.capturedImage.clear();
     this.faceBoxes.set([]);
     const video = this.video()?.nativeElement;
     if (video !== undefined) {
@@ -354,8 +324,7 @@ export class DocumentCaptureComponent implements OnDestroy {
   }
 
   private resetViewState(): void {
-    this.revokePreviewUrl();
-    this.capturedBlob.set(null);
+    this.capturedImage.clearPreview();
     this.detectorStatus.set('waiting');
     this.detectorError.set(null);
     this.captureReady.set(false);
@@ -380,33 +349,35 @@ export class DocumentCaptureComponent implements OnDestroy {
     this.faceBoxes.set([]);
   }
 
-  private handleEncodedDocument(blob: Blob | null, generation: number): void {
-    if (!this.session.isActive(generation) || this.stream() === null) {
-      return;
-    }
-
-    this.capturing.set(false);
-    if (blob === null) {
-      this.recoverCaptureFailure(
-        'El navegador devolvió una foto vacía. Selecciona «Intentar de nuevo».',
-        generation,
-      );
-      return;
-    }
-
-    try {
-      const previewUrl = URL.createObjectURL(blob);
-      this.revokePreviewUrl();
-      this.capturedBlob.set(blob);
-      this.previewUrl.set(previewUrl);
-      this.faceBoxes.set([]);
-      this.pendingFocus.set('retake');
-    } catch (error) {
-      console.warn('Document preview creation failed.', error);
-      this.recoverCaptureFailure(
-        'No se pudo crear la vista previa del documento. Selecciona «Intentar de nuevo».',
-        generation,
-      );
+  private handleCaptureFailure(failure: CapturedImageFailure): void {
+    switch (failure.kind) {
+      case 'context-unavailable':
+        this.showCaptureFailure(
+          'El navegador no pudo preparar la foto del documento. Selecciona «Intentar de nuevo».',
+        );
+        return;
+      case 'encoding-timeout':
+        console.warn('Document capture encoding failed.', failure.error);
+        this.showCaptureFailure(
+          'La foto del documento agotó el tiempo de preparación. Selecciona «Intentar de nuevo».',
+        );
+        return;
+      case 'encoding-failed':
+        console.warn('Document capture encoding failed.', failure.error);
+        this.showCaptureFailure(
+          'No se pudo preparar la foto del documento. Selecciona «Intentar de nuevo».',
+        );
+        return;
+      case 'empty-blob':
+        this.showCaptureFailure(
+          'El navegador devolvió una foto vacía. Selecciona «Intentar de nuevo».',
+        );
+        return;
+      case 'preview-failed':
+        console.warn('Document preview creation failed.', failure.error);
+        this.showCaptureFailure(
+          'No se pudo crear la vista previa del documento. Selecciona «Intentar de nuevo».',
+        );
     }
   }
 
@@ -451,23 +422,6 @@ export class DocumentCaptureComponent implements OnDestroy {
     return context.getImageData(0, 0, canvas.width, canvas.height);
   }
 
-  private recoverCaptureFailure(reason: string, generation: number): void {
-    if (!this.session.isActive(generation)) {
-      return;
-    }
-
-    this.capturing.set(false);
-    this.capturedBlob.set(null);
-    this.showCaptureFailure(reason);
-    const video = this.video()?.nativeElement;
-    if (video === undefined) {
-      this.handlePlaybackFailure(new Error('Camera video is unavailable.'));
-      return;
-    }
-
-    void this.session.resume();
-  }
-
   private handlePlaybackFailure(error: unknown): void {
     console.warn('Document camera playback failed.', error);
     this.detectorStatus.set('error');
@@ -483,13 +437,5 @@ export class DocumentCaptureComponent implements OnDestroy {
   private showCaptureFailure(reason: string): void {
     this.technicalFailure.set(reason);
     this.pendingFocus.set('technical');
-  }
-
-  private revokePreviewUrl(): void {
-    const previewUrl = this.previewUrl();
-    if (previewUrl !== null) {
-      URL.revokeObjectURL(previewUrl);
-      this.previewUrl.set(null);
-    }
   }
 }
